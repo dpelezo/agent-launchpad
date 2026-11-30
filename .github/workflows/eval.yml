@@ -21,8 +21,10 @@ name: eval
 #   (e.g. z-ai/glm-5.2) for the agent and the glm judge
 # - optional: LLM_API_KEY and LLM_BASE_URL to use another OpenAI-compatible endpoint
 #   for the chat model; TYPESAFE_API_KEY for typesafe:* decision models
-# - optional: the LLM_EXTRA_BODY variable to pin one OpenRouter host, so a score never
-#   moves because a different host answered. Every report lists the hosts that did.
+# - optional: the LLM_EXTRA_BODY variable to pin one OpenRouter host for the chat model,
+#   and DECISIONS_EXTRA_BODY for a single decision judge (ignored when several are
+#   screened at once), so a score never moves because a different host answered.
+#   Every report lists the hosts that did.
 
 on:
   workflow_dispatch:
@@ -41,8 +43,8 @@ on:
         description: Most tokens a paid task may spend
         default: "40000"
       judge:
-        description: "Judge(s) for judge-check: glm, a decision model id, or several, comma-separated"
-        default: glm
+        description: "Judge(s) for judge-check: a decision model id, glm, or several, comma-separated"
+        default: liquid/d1.2-ultra
       runs:
         description: "Runs per judge for judge-check: 1 to screen, 3 to trust"
         default: "3"
@@ -113,8 +115,11 @@ jobs:
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
           LLM_EXTRA_BODY: ${{ vars.LLM_EXTRA_BODY }}
+          DECISIONS_EXTRA_BODY: ${{ vars.DECISIONS_EXTRA_BODY }}
           LLM_RECORDING: record
         run: |
+          # A host pin belongs to one model: drop it when several judges run together.
+          case "$JUDGE" in *,*) unset DECISIONS_EXTRA_BODY ;; esac
           if [ "$JUDGE" = "glm" ]; then
             test -n "$LLM_API_KEY$OPENROUTER_API_KEY" || { echo "The OPENROUTER_API_KEY secret is missing."; exit 1; }
             test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }

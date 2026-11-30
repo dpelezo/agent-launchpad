@@ -11,6 +11,8 @@ client covers both. The model id picks the provider:
 
 Like the chat client, it counts tokens against an optional budget, never logs or
 prints the key, and can record and replay replies (LLM_RECORDING, LLM_RECORDING_PATH).
+It counts which host answered, and DECISIONS_EXTRA_BODY (JSON, merged into every
+request) can pin one, e.g. {"provider": {"order": ["<slug>"], "allow_fallbacks": false}}.
 
     uv run python -m app.decisions --list    # decision models on OpenRouter (free)
 """
@@ -37,6 +39,7 @@ from app.llm import (
     Recording,
     _append_recording,  # pyright: ignore[reportPrivateUsage]
     _budget,  # pyright: ignore[reportPrivateUsage]
+    _extra_body,  # pyright: ignore[reportPrivateUsage]
     _read_recordings,  # pyright: ignore[reportPrivateUsage]
     request_key,
     safe,
@@ -72,6 +75,9 @@ class DecisionClient:
     output_tokens: int = 0
     cost: float = 0.0
     calls: int = 0
+    # Merged into every request, e.g. to pin one OpenRouter host. Never holds secrets.
+    extra_body: dict[str, Any] = field(default_factory=dict[str, Any])
+    providers: dict[str, int] = field(default_factory=dict[str, int])
     _replies: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
 
     def __post_init__(self) -> None:
@@ -97,19 +103,21 @@ class DecisionClient:
             budget=_budget(os.environ.get("LLM_TOKEN_BUDGET") or ""),
             recording=recording,
             recording_path=Path(raw_path) if raw_path else None,
+            extra_body=_extra_body(os.environ.get("DECISIONS_EXTRA_BODY") or "{}"),
         )
 
     @property
     def used(self) -> int:
         return self.input_tokens + self.output_tokens
 
-    def usage_report(self) -> dict[str, int | float | None]:
+    def usage_report(self) -> dict[str, Any]:
         return {
             "calls": self.calls,
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,
             "cost_usd": round(self.cost, 6),
             "budget": self.budget,
+            "providers": dict(self.providers),
         }
 
     async def yes_no(
@@ -117,6 +125,7 @@ class DecisionClient:
     ) -> Decision:
         """Ask one yes/no question about `state`."""
         body: dict[str, Any] = {
+            **self.extra_body,
             "model": self.model,
             "state": state,
             "questions": {
@@ -149,6 +158,9 @@ class DecisionClient:
         self.output_tokens += int(usage.get("output_tokens") or 0)
         cost = float(usage.get("cost") or 0.0)
         self.cost += cost
+        provider = data.get("provider")
+        if isinstance(provider, str) and provider:
+            self.providers[provider] = self.providers.get(provider, 0) + 1
         answers: dict[str, Any] = data.get("answers") or {}
         answer: dict[str, Any] = answers.get("answer") or {}
         # A refusal, a missing answer or an unexpected type is "no answer", never a NO.
