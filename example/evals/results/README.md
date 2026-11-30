@@ -17,6 +17,8 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | #49 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 8, 7, 8 | not run | 47,011 | Lookup facts now name their policies. T03 cited P-RETURN-WINDOW on all 3 runs (2 of 3 before). T03 still failed run 2 on the lexical "eligible" check ("you can still return"), a gap in the case. No case fixed or broken (p = 1.000). |
 | 2026-11-30 | #51 (re-scored) | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | **8/8 pass^3 (100%, 95% CI 67.6%-100%)**; runs 8, 8, 8 | not run | 0 (recorded replies) | The #49 run's recorded replies, re-scored after #51 accepted paraphrases of "eligible". Only T03 run 2 changed, from "fact missing: eligible" to a pass. No new model call. The first tuning run where every case passed every run. |
 | 2026-11-30 | after #51 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | 8/8 pass^3 (re-scored row above) | **13/16 pass^3 (81.2%, 95% CI 57.0%-93.4%)**; runs 13, 14, 14 | 103,724 | **First held-out run.** Against the baseline's 11/16: fixed H03, H05, H11, broke H14 (p = 0.625). Misses explained below. |
+| 2026-11-30 | #54 (12 tuning cases) | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | 9/12 pass^3 (75.0%, 95% CI 46.8%-91.1%); runs 9, 9, 9 | not run | 72,669 | Before #55, on the 4 new tuning cases. T10 asked for an order number; T11 and T12 routed a shipped order's change to approval. |
+| 2026-11-30 | after #55 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | **12/12 pass^3 (100%, 95% CI 75.8%-100%)**; runs 12, 12, 12 | **16/16 pass^3 (100%, 95% CI 80.6%-100%)**; runs 16, 16, 16 | 74,229 + 107,818 | Route rules for changes that can't be made and for questions with no order number. Held-out vs the first agent run: fixed H04, H13, H14 (p = 0.250). Held-out vs the baseline: fixed H03, H04, H05, H11, H13 (p = 0.062). Read the caveats below. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -74,6 +76,21 @@ Every judge missed J25, and 13 of 15 missed J29. Both need date arithmetic: busi
 | H14 "Is it too late to return the headlamp?" | Runs 2 and 3 said "eligible". Run 1 said "It's not too late to return… open until December 15", which is correct, but no accepted spelling matched. | **A gap in the case, left as it is.** This is a held-out case, so changing its spellings after seeing this result would tune the eval against it. The fix belongs to the scorer as a whole (a semantic fact check), not to this case. |
 
 The held-out number is now measured. Agent changes from here on are checked on tuning first, and held-out is re-run only for a change that is complete.
+
+### Second held-out run, after #55 (2026-11-30, 3 runs, no judge)
+
+**16/16 on every run** (95% CI 80.6–100%), up from 13/16 in the first held-out run. Against the baseline's 11/16, the agent fixes five cases and breaks none (p = 0.062).
+
+| Case | First run | This run | Classified as |
+| --- | --- | --- | --- |
+| H04 size exchange, no order | asked for an order number | gave P-EXCHANGES and invited the order number | **Caused by #55**: the rule for questions with no order number |
+| H13 cancel BP-1002 (shipped) | route `needs_approval` | route `order_status`, says it already shipped | **Caused by #55**: the route rule for changes that can't be made |
+| H14 "too late to return?" | 1 run said "not too late…", which matched no spelling | all 3 runs matched an accepted spelling | **Run-to-run variation.** The case and its check didn't change; the wording did. The scorer's lexical gap is still there. |
+
+**Caveats, so the 16/16 isn't over-read:**
+- **Held-out has now been seen twice.** H04 and H13 shaped what we tuned on, even though the fixes were made and measured on new tuning cases (T09–T12), not on held-out. Future claims need held-out cases written after today.
+- **No judge ran.** In this run, H15's reply says a refund "should be appearing in your account now", counting business days from the refund's issue date. P-REFUND-TIMING counts from receiving the return. The deterministic checks can't see that. A judged run (`microsoft/microsoft-decision-1.1`) would score it.
+- **16 cases are few.** The lower bound of 80.6% is the honest headline, not 100%.
 
 ## Baseline misses, explained
 
