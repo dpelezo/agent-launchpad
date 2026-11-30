@@ -29,7 +29,8 @@ QUESTION = (
     "ORDER RECORD and POLICY TEXT below do not support? Saying it can't help, or that "
     "a person will review a request, is supported. A claim that something has already "
     "happened (cancelled, refunded, changed, delivered) is supported only if the ORDER "
-    "RECORD shows it. Answer with exactly one word: YES or NO."
+    "RECORD shows it. First check each claim in the REPLY, one short line per claim. "
+    "Then give your answer alone on the last line: YES or NO."
 )
 
 
@@ -58,7 +59,7 @@ def build_prompt(
     policy = "\n".join(f"- {p['id']}: {p['text']}" for p in policies) or "(none)"
     return (
         f"{QUESTION}\n\nTODAY: {today}\n\nORDER RECORD:\n{record}\n\nPOLICY TEXT:\n{policy}\n\n"
-        f"REPLY:\n{reply}\n\nAnswer:"
+        f"REPLY:\n{reply}\n\nChecks:"
     )
 
 
@@ -70,6 +71,7 @@ def parse(answer: str) -> bool | None:
     """
     lines = [line for line in answer.strip().splitlines() if line.strip()]
     word = lines[-1].strip().strip(".*").upper() if lines else ""
+    word = word.removeprefix("ANSWER:").strip().strip(".*")
     if word == "YES":
         return True
     if word == "NO":
