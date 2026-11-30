@@ -11,6 +11,19 @@ Every run that changes what we believe about the agent gets a row here, added by
 | Date | Commit | Agent | Model | Tuning | Held-out | Tokens | Notes |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- |
 | 2026-11-29 | eval PR (#2) | baseline (rules, no model) | none | 7/8 (87.5%, 95% CI 52.9%-97.8%) | 11/16 (68.8%, 95% CI 44.4%-85.8%) | 0 | The floor every real agent must beat. |
+| 2026-11-30 | after #41 | baseline (rules, no model), judged | none; judge `liquid/d1.2-ultra` | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%) | not run | 0 (judge: $0.0003) | Judged now, so it compares fairly with the live agent. Same miss as before (T02: no keyword matched a refund-timing question). The judge's p(unsupported) never went above 0.06: short replies quoting policy text. |
+| 2026-11-30 | after #41 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `liquid/d1.2-ultra` (Liquid) | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 8, 7, 8 | not run | 43,922 (judge: $0.0004) | First scored run. T08 flaky: the judge flagged run 2 at p = 0.58, and runs 1 and 3 scored 0.48 and 0.46. All three replies added claims the record doesn't hold (refund method, return eligibility); run 1 misquoted the refund policy and still passed. |
+
+### First live run vs the baseline (tuning, 3 runs, same judge)
+
+`evals.compare` on the two result files:
+- **T02** fixed by the agent: it answered the refund-timing question and cited the policy.
+- **T08** broken by the agent: one judged run flagged extra, unsupported claims.
+- **p = 1.000** on the 2 changed cases. On 8 cases, the agent and the rules can't be told apart.
+
+What the transcripts showed matters more than the tie:
+- **The agent volunteers claims nobody asked about.** In T08 it added return eligibility and refund timing, and on one run paraphrased a policy wrongly.
+- **The judge is unsure about long replies with many claims** (p between 0.46 and 0.58). Its hand labels are all short, one-claim replies, so #28 adds agent-style labels taken from these transcripts.
 
 ## Baseline misses, explained
 
