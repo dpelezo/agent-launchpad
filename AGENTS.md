@@ -1,0 +1,42 @@
+# Working rules for AI coding agents in this repo
+
+These rules apply to any AI assistant (Claude Code, Codex, Cursor, pi and others) and to humans. Add a rule here whenever an agent or a person makes a mistake that a rule would have prevented.
+
+## What this repo is
+
+agent-launchpad is an eval-first agent starter. Its promise is **confidence you can measure**: users compare options on their own cases and choose from their own numbers.
+
+- `example/` is a complete, standalone agent project: exactly what `agent-launchpad create` generates. It is also the golden test for the template (ADR 0002).
+- `docs/adr/` records every design decision. Read the ADRs before proposing a change to the design.
+- Every piece of a generated project is a self-contained recipe with its own files and one wiring step (ADR 0001).
+
+## Before changing code
+
+- Read the files you will touch, the tests that cover them, and the ADRs.
+- Run the baseline first: lint, types and tests must pass on `main` before you change anything, so an inherited failure is never blamed on new code.
+- For anything expensive to undo (deleting data, changing eval cases or scoring, changing the recipe format or the generated layout), write the plan first and wait for approval.
+
+## While changing code
+
+- One change per branch, small commits, [Conventional Commits](https://www.conventionalcommits.org/) messages (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
+- No new dependency, and no dependency upgrade, without asking. Pin every GitHub Action by commit SHA, with the version in a comment. `uv.lock` is committed.
+- Never print, log or commit secrets. Refer to environment variables by name only; `.env` is ignored by git and `.env.example` holds names only. Never put a key as a default value in code.
+- Model calls go through one OpenAI-compatible client. No provider SDK or hard-coded model name in agent code.
+- Unit tests never call a live model or the network. Use recorded replies. Live calls belong in the eval, which runs only on demand.
+- Keep the eval honest: never change an eval case, an expected answer or a scorer in the same pull request as the code it measures. Held-out cases are never used for tuning.
+- Workflows that call a paid model run only on demand (`workflow_dispatch`), never on push or pull requests, and each has a token budget.
+- Defaults for models, routers and guards are provisional until the eval picks them. Never change a default without an eval run that supports it.
+- No real personal or company data anywhere. Test keys are obviously fake.
+
+## Before saying "done"
+
+- In `example/`: `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright` and `uv run pytest -m unit` pass.
+- New behaviour has tests, including the failure paths.
+- If you changed what a function returns, search for the tests and callers that read it.
+- Summarise what changed, what you verified, and what you did not verify.
+
+## Project facts
+
+- Python 3.14, managed with [uv](https://docs.astral.sh/uv/). Run commands from `example/` until the CLI package exists (Milestone 3).
+- Run locally: `cd example && cp .env.example .env`, fill in values, `docker compose up --build`.
+- `main` changes only through pull requests with passing checks; merges happen when the owner approves.
