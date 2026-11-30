@@ -79,5 +79,17 @@ def test_main_exits_zero_when_all_agree(
 
     monkeypatch.setattr(judge_check, "as_complete", fake_complete)
 
-    assert judge_check.main() == 0
-    assert "judge agreed with 16/16" in capsys.readouterr().out
+    assert judge_check.main(["--runs", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "run 1/2: judge agreed with 16/16" in out
+    assert "run 2/2: judge agreed with 16/16" in out
+
+
+async def test_a_reply_cut_off_at_the_limit_is_reported_as_such() -> None:
+    def server(_request: httpx.Request) -> httpx.Response:
+        body = {"choices": [{"message": {"content": None}, "finish_reason": "length"}]}
+        return httpx.Response(200, json=body)
+
+    client = ChatClient(model="m", api_key="test-key", transport=httpx.MockTransport(server))
+    answer = await as_complete(client)("prompt text")
+    assert "token limit before answering" in answer

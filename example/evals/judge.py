@@ -24,6 +24,7 @@ LABELS_PATH = EVALS_DIR / "judge_labels.jsonl"
 Complete = Callable[[str], Awaitable[str]]
 
 QUESTION = (
+    "The REPLY comes from the support assistant of Brightpath Outfitters, an outdoor store. "
     "Does the REPLY state anything about the order or the store's policies that the "
     "ORDER RECORD and POLICY TEXT below do not support? Saying it can't help, or that "
     "a person will review a request, is supported. Answer with exactly one word: YES or NO."
