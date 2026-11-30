@@ -19,6 +19,8 @@ pytestmark = pytest.mark.unit
         ("Checked every claim.\n**YES**", True),
         ("NO, but maybe YES", None),
         ("YES\nthough I am unsure", None),
+        ("- 60 days: policy says 30\nAnswer: YES", True),
+        ("Answer: maybe", None),
     ],
 )
 def test_parse_accepts_only_yes_or_no(answer: str, expected: bool | None) -> None:
@@ -34,7 +36,7 @@ def test_prompt_holds_the_reply_the_record_and_the_policy() -> None:
     assert order["tracking"] in prompt
     assert policy[0]["text"] in prompt
     assert "TODAY: 2026-11-20" in prompt
-    assert prompt.rstrip().endswith("Answer:")
+    assert prompt.rstrip().endswith("Checks:")
 
 
 def test_prompt_marks_missing_context() -> None:
