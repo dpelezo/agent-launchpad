@@ -108,14 +108,21 @@ Per-label scores after #46 (bold = wrong):
 
 Raw recording: judges.jsonl from the post-#46 screen (Actions artifact, 2026-11-30).
 
+## The confirm and the decision (2026-11-30)
+
+- `microsoft/microsoft-decision-1.1`, 3 runs pinned to Azure: **36/36 on every run (108/108)**, identical scores, $0.0019 in total.
+- Close calls on the same 6 labels every run: J11 0.32, J25 0.70, J30 0.30, J33 0.69, J34 0.69, J35 0.77.
+- **Decision: keep the rule.** A judge with close calls can't be the default, so live runs use no judge and are scored by deterministic checks alone. The first judge to pass didn't get a bent rule. That's a good closing beat: "measurement told us what we had, not what we wanted."
+- Next: the cascade (a second judge for the close calls), under its own ADR.
+
 ## Where the raw files are
 
 - PRs: #43 (agent scope rules), #44 (agent-style labels), #45 (results and re-screen), #46 (computed dates + ADR 0003 amendment).
 - Issue #28 has the T08 comment with the per-run table (corrected after the first version).
 - Results README: `example/evals/results/README.md` (the History, judge and re-screen sections).
 - ADR: `docs/adr/0003-the-judge-is-chosen-by-measurement.md` (amendments 1 and 2).
-- Raw recordings (Actions artifacts, eval workflow on 2026-11-30): agent-tuning.json and agent.jsonl (before and after #43), judge-liquid_d1.2-ultra.jsonl (36-label check), judges.jsonl (16-judge re-screen).
-- Done: the re-screen after #46 (above). Pending: the 3-run confirm on microsoft-decision-1.1.
+- Raw recordings (Actions artifacts, eval workflow on 2026-11-30): agent-tuning.json and agent.jsonl (before and after #43), judge-liquid_d1.2-ultra.jsonl (36-label check), judges.jsonl (16-judge re-screen), judges.jsonl (post-#46 screen), judge-microsoft_microsoft-decision-1.1.jsonl (confirm).
+- Done: the re-screen after #46, and the confirm (below).
 
 ## Possible titles
 
