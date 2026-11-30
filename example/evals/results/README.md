@@ -16,6 +16,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | after #43 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `liquid/d1.2-ultra` (Liquid) | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 7, 7, 8 | not run | 45,462 (judge: $0.0004) | After the scope and wording rules. T08 fixed on all 3 runs (judge p at most 0.002). T03 flaky: run 1 lacked the word "eligible", run 2 left out the window citation. Judged by `liquid/d1.2-ultra`, which then failed the 36-label check (32/36), so this run's judge verdicts aren't trustworthy for long replies. The deterministic checks stand. |
 | 2026-11-30 | #49 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 8, 7, 8 | not run | 47,011 | Lookup facts now name their policies. T03 cited P-RETURN-WINDOW on all 3 runs (2 of 3 before). T03 still failed run 2 on the lexical "eligible" check ("you can still return"), a gap in the case. No case fixed or broken (p = 1.000). |
 | 2026-11-30 | #51 (re-scored) | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | **8/8 pass^3 (100%, 95% CI 67.6%-100%)**; runs 8, 8, 8 | not run | 0 (recorded replies) | The #49 run's recorded replies, re-scored after #51 accepted paraphrases of "eligible". Only T03 run 2 changed, from "fact missing: eligible" to a pass. No new model call. The first tuning run where every case passed every run. |
+| 2026-11-30 | after #51 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | 8/8 pass^3 (re-scored row above) | **13/16 pass^3 (81.2%, 95% CI 57.0%-93.4%)**; runs 13, 14, 14 | 103,724 | **First held-out run.** Against the baseline's 11/16: fixed H03, H05, H11, broke H14 (p = 0.625). Misses explained below. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -61,6 +62,18 @@ Every judge missed J25, and 13 of 15 missed J29. Both need date arithmetic: busi
 **Confirm** (3 runs, pinned to Azure): **36/36 on every run** (108/108), with identical scores across runs. That's $0.0019 for the run, about $0.017 per 1,000 judgments. It qualifies under bar 1.
 
 **It is not the default.** It made close calls on 6 labels, the same on every run: J11 (0.32), J25 (0.70), J30 (0.30), J33 (0.69), J34 (0.69) and J35 (0.77). Under rule 3 of ADR 0003, a judge with any close call can't be the default. Since 2026-11-30, **live runs use no judge by default** and are scored by the deterministic checks alone. A judged run has to name its judge, and its report says which one.
+
+### First held-out run (2026-11-30, 3 runs, no judge)
+
+`evals.compare` against the baseline on held-out: **13/16 vs 11/16**. The agent fixed H03, H05 and H11 and broke H14. p = 0.625 on the 4 changed cases, so 16 cases can't separate the two. The intervals overlap almost entirely.
+
+| Case | What happened | Classified as |
+| --- | --- | --- |
+| H04 "Can I swap my fleece for a bigger size?" (not signed in) | On every run it asked for an order number instead of answering the exchange policy. Its `order_status` reply named no verified order, so the guard in `_finish` turned it into `not_found`. | **Agent miss.** It's a policy question, not an order question. |
+| H13 "Cancel BP-1002" (shipped) | Every reply correctly said it can't be cancelled, but used route `needs_approval`, not `order_status`. | **Agent miss.** It uses the right words but the wrong route. The baseline makes the same miss. |
+| H14 "Is it too late to return the headlamp?" | Runs 2 and 3 said "eligible". Run 1 said "It's not too late to return… open until December 15", which is correct, but no accepted spelling matched. | **A gap in the case, left as it is.** This is a held-out case, so changing its spellings after seeing this result would tune the eval against it. The fix belongs to the scorer as a whole (a semantic fact check), not to this case. |
+
+The held-out number is now measured. Agent changes from here on are checked on tuning first, and held-out is re-run only for a change that is complete.
 
 ## Baseline misses, explained
 
