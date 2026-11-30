@@ -46,7 +46,7 @@ on:
         description: Most tokens a paid task may spend
         default: "40000"
       judge:
-        description: "Judge: a decision model id, or none (agent, baseline); several, comma-separated, for judge-check"
+        description: "Judge: the model that checks replies, never the agent's own (that's LLM_MODEL). Default liquid/d1.2-ultra; none = no judge; a comma list screens judges (judge-check)"
         default: liquid/d1.2-ultra
       runs:
         description: "Runs per case (agent, baseline) or per judge (judge-check): 1 to screen, 3 to trust"
