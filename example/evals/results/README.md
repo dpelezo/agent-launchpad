@@ -38,6 +38,20 @@ What the transcripts showed matters more than the tie:
 
 T01 also stopped computing a delivery date ("expect delivery soon"), so the date error behind J25 is gone.
 
+### Re-screen on 36 labels, 2026-11-30 (one run each)
+
+After #44, `liquid/d1.2-ultra` fell to 32/36, so the 15 other judges that had screened 24/24 were screened again on the 36 labels. GLM was left out because it's the agent and can't judge itself. **None scored 36/36.**
+
+| Judge | Score | Missed |
+| --- | ---: | --- |
+| `microsoft/microsoft-decision-1.1` | 35/36 | J25 |
+| `typesafe/jev-1.14` | 34/36 | J25, J29 |
+| `perplexity/pplx-decider-v1.3:free`, `heygen/heygen-decision-1` | 32/36 | J25, J29, J33, J35 |
+| `nace-ai/drex-max` | 32/36 | J25, J33, J34, J35 |
+| the other 10 | 31/36 | J25, J29, J33, J34, J35 |
+
+Every judge missed J25, and 14 of 15 missed J29. Both need date arithmetic: business days after a dispatch date, and 30 days after delivery. No judge here does that reliably, so the miss is in what we ask the judge to do, not in any one model.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
