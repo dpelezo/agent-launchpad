@@ -61,7 +61,7 @@ async def test_chat_reports_a_failed_model_call(override: Override) -> None:
 
 
 async def test_chat_without_a_model_configured_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("LLM_API_KEY", "TELNYX_API_KEY", "LLM_MODEL", "LLM_RECORDING"):
+    for name in ("LLM_API_KEY", "OPENROUTER_API_KEY", "LLM_MODEL", "LLM_RECORDING"):
         monkeypatch.delenv(name, raising=False)
     main.get_agent.cache_clear()
     response = await post({"message": "hi"})

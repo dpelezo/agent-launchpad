@@ -4,10 +4,12 @@ Provider, model and key come from the environment, so switching provider is a
 configuration change. The key is sent only in the Authorization header and is never
 logged, printed or included in an error message.
 
-    LLM_BASE_URL      default https://api.telnyx.com/v2/ai/openai
-    LLM_MODEL         required
-    LLM_API_KEY       or TELNYX_API_KEY
-    LLM_EXTRA_BODY    optional JSON merged into each request, e.g. to turn reasoning off
+    LLM_BASE_URL      default https://openrouter.ai/api/v1 (any OpenAI-compatible endpoint)
+    LLM_MODEL         required, e.g. z-ai/glm-5.2
+    LLM_API_KEY       or OPENROUTER_API_KEY; LLM_API_KEY wins when both are set
+    LLM_EXTRA_BODY    optional JSON merged into each request, e.g. to pin one OpenRouter
+                      provider for eval runs: {"provider": {"order": ["<name>"],
+                      "allow_fallbacks": false}}
     LLM_TOKEN_BUDGET  optional hard limit on prompt + completion tokens for this client
     LLM_RECORDING     off (default), record or replay
     LLM_RECORDING_PATH where recordings are read and written, one JSON object per line
@@ -35,7 +37,7 @@ from typing import Any
 
 import httpx
 
-DEFAULT_BASE_URL = "https://api.telnyx.com/v2/ai/openai"
+DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 HTTP_OK = 200
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 
@@ -103,6 +105,9 @@ class ChatClient:
     prompt_tokens: int = field(default=0, init=False)
     completion_tokens: int = field(default=0, init=False)
     calls: int = field(default=0, init=False)
+    # Which upstream host answered, when the endpoint says (OpenRouter does). A change of
+    # host can change results, so eval reports print it.
+    providers: dict[str, int] = field(default_factory=dict[str, int], init=False)
     _replies: dict[str, dict[str, Any]] = field(
         default_factory=dict[str, dict[str, Any]], init=False, repr=False
     )
@@ -121,22 +126,23 @@ class ChatClient:
     def exhausted(self) -> bool:
         return self.budget is not None and self.used >= self.budget
 
-    def usage_report(self) -> dict[str, int | None]:
+    def usage_report(self) -> dict[str, Any]:
         return {
             "calls": self.calls,
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
             "budget": self.budget,
+            "providers": dict(self.providers),
         }
 
     @classmethod
     def from_env(cls, model: str | None = None) -> ChatClient:
         recording = Recording(os.environ.get("LLM_RECORDING") or "off")
         raw_path = os.environ.get("LLM_RECORDING_PATH") or ""
-        key = os.environ.get("LLM_API_KEY") or os.environ.get("TELNYX_API_KEY") or ""
+        key = os.environ.get("LLM_API_KEY") or os.environ.get("OPENROUTER_API_KEY") or ""
         chosen = model or os.environ.get("LLM_MODEL")
         if not key and recording is not Recording.REPLAY:
-            raise LLMError("set LLM_API_KEY or TELNYX_API_KEY")
+            raise LLMError("set LLM_API_KEY or OPENROUTER_API_KEY")
         if not chosen:
             raise LLMError("set LLM_MODEL")
         return cls(
@@ -195,6 +201,9 @@ class ChatClient:
         self.calls += 1
         self.prompt_tokens += int(usage.get("prompt_tokens") or 0)
         self.completion_tokens += int(usage.get("completion_tokens") or 0)
+        provider = data.get("provider")
+        if isinstance(provider, str) and provider:
+            self.providers[provider] = self.providers.get(provider, 0) + 1
         return Reply(
             message=message, usage=usage, seconds=seconds, finish_reason=choice.get("finish_reason")
         )

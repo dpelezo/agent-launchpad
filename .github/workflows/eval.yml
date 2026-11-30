@@ -14,8 +14,12 @@ name: eval
 # Paid tasks record every model reply and upload it, so the run can be replayed free.
 #
 # Needs (Settings > Secrets and variables > Actions):
-# - the glm judge and the agent: the LLM_API_KEY secret and the LLM_MODEL variable
-# - decision judges: the OPENROUTER_API_KEY secret, or TYPESAFE_API_KEY for typesafe:* ids
+# - every paid task: the OPENROUTER_API_KEY secret, and the LLM_MODEL variable
+#   (e.g. z-ai/glm-5.2) for the agent and the glm judge
+# - optional: LLM_API_KEY and LLM_BASE_URL to use another OpenAI-compatible endpoint
+#   for the chat model; TYPESAFE_API_KEY for typesafe:* decision models
+# - optional: the LLM_EXTRA_BODY variable to pin one OpenRouter host, so a score never
+#   moves because a different host answered. Every report lists the hosts that did.
 
 on:
   workflow_dispatch:
@@ -79,11 +83,14 @@ jobs:
         if: inputs.task == 'agent'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_EXTRA_BODY: ${{ vars.LLM_EXTRA_BODY }}
           LLM_RECORDING: record
           LLM_RECORDING_PATH: .eval-runs/agent.jsonl
         run: |
-          test -n "$LLM_API_KEY" || { echo "The LLM_API_KEY secret is missing."; exit 1; }
+          test -n "$LLM_API_KEY$OPENROUTER_API_KEY" || { echo "The OPENROUTER_API_KEY secret is missing."; exit 1; }
           test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }
           mkdir -p .eval-runs
           set -o pipefail
@@ -94,13 +101,15 @@ jobs:
         if: inputs.task == 'judge-check'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          LLM_MODEL: ${{ vars.LLM_MODEL }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_EXTRA_BODY: ${{ vars.LLM_EXTRA_BODY }}
           LLM_RECORDING: record
         run: |
           if [ "$JUDGE" = "glm" ]; then
-            test -n "$LLM_API_KEY" || { echo "The LLM_API_KEY secret is missing."; exit 1; }
+            test -n "$LLM_API_KEY$OPENROUTER_API_KEY" || { echo "The OPENROUTER_API_KEY secret is missing."; exit 1; }
             test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }
           fi
           mkdir -p .eval-runs

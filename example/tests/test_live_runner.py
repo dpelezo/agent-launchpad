@@ -54,7 +54,7 @@ async def test_live_agent_converts_to_the_eval_shape() -> None:
 
 
 def test_build_agent_needs_a_model_for_live(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("LLM_API_KEY", "TELNYX_API_KEY", "LLM_MODEL", "LLM_RECORDING"):
+    for name in ("LLM_API_KEY", "OPENROUTER_API_KEY", "LLM_MODEL", "LLM_RECORDING"):
         monkeypatch.delenv(name, raising=False)
     assert build_agent("baseline").name == "baseline"
     with pytest.raises(Exception, match="LLM_API_KEY"):

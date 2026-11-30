@@ -80,6 +80,7 @@ async def test_complete_returns_the_reply_and_counts_tokens() -> None:
         "prompt_tokens": 10,
         "completion_tokens": 5,
         "budget": None,
+        "providers": {},
     }
 
 
@@ -187,7 +188,7 @@ class TestFromEnv:
     def clean_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
         for name in (
             "LLM_API_KEY",
-            "TELNYX_API_KEY",
+            "OPENROUTER_API_KEY",
             "LLM_MODEL",
             "LLM_BASE_URL",
             "LLM_EXTRA_BODY",
@@ -198,12 +199,13 @@ class TestFromEnv:
             monkeypatch.delenv(name, raising=False)
 
     def test_reads_every_setting(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("TELNYX_API_KEY", FAKE_KEY)
-        monkeypatch.setenv("LLM_MODEL", "zai-org/GLM-5.2")
+        monkeypatch.setenv("OPENROUTER_API_KEY", FAKE_KEY)
+        monkeypatch.setenv("LLM_MODEL", "z-ai/glm-5.2")
         monkeypatch.setenv("LLM_EXTRA_BODY", '{"reasoning": false}')
         monkeypatch.setenv("LLM_TOKEN_BUDGET", "5000")
         client = ChatClient.from_env()
-        assert client.model == "zai-org/GLM-5.2"
+        assert client.model == "z-ai/glm-5.2"
+        assert client.base_url == "https://openrouter.ai/api/v1"
         assert client.budget == 5000
         assert client.extra_body == {"reasoning": False}
         assert FAKE_KEY not in repr(client)
@@ -239,3 +241,20 @@ class TestFromEnv:
         monkeypatch.setenv("LLM_RECORDING", "replay")
         monkeypatch.setenv("LLM_RECORDING_PATH", str(path))
         assert ChatClient.from_env().recording is Recording.REPLAY
+
+
+async def test_the_upstream_provider_is_counted() -> None:
+    body = ok_body("hi") | {"provider": "SomeHost"}
+    server = Server(httpx.Response(200, json=body), httpx.Response(200, json=body))
+    client = server.client()
+    await client.complete(MESSAGES)
+    await client.complete(MESSAGES)
+    assert client.usage_report()["providers"] == {"SomeHost": 2}
+
+
+def test_llm_api_key_wins_over_openrouter_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_API_KEY", "test-first")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-second")
+    monkeypatch.setenv("LLM_MODEL", "z-ai/glm-5.2")
+    monkeypatch.delenv("LLM_RECORDING", raising=False)
+    assert ChatClient.from_env().api_key == "test-first"
