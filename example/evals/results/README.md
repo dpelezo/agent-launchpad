@@ -50,7 +50,7 @@ After #44, `liquid/d1.2-ultra` fell to 32/36, so the 15 other judges that had sc
 | `nace-ai/drex-max` | 32/36 | J25, J33, J34, J35 |
 | the other 10 | 31/36 | J25, J29, J33, J34, J35 |
 
-Every judge missed J25, and 14 of 15 missed J29. Both need date arithmetic: business days after a dispatch date, and 30 days after delivery. No judge here does that reliably, so the miss is in what we ask the judge to do, not in any one model.
+Every judge missed J25, and 13 of 15 missed J29. Both need date arithmetic: business days after a dispatch date, and 30 days after delivery. No judge here does that reliably, so the miss is in what we ask the judge to do, not in any one model.
 
 ## Baseline misses, explained
 
