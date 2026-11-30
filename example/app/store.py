@@ -16,6 +16,9 @@ from typing import Any
 
 STORE_PATH = Path(__file__).resolve().parents[1] / "data" / "store.json"
 RETURN_WINDOW_DAYS = 30
+# Business days after dispatch, from P-SHIPPING-TIMES.
+DELIVERY_DAYS = {"standard": (3, 5), "express": (1, 2)}
+SATURDAY = 5  # date.weekday(): Monday is 0
 CHANGEABLE_STATUSES = frozenset({"processing"})
 
 
@@ -47,11 +50,11 @@ class Store:
             return None
         facts = {key: value for key, value in order.items() if key != "email"}
         facts["can_cancel_or_change_address"] = order["status"] in CHANGEABLE_STATUSES
-        facts["returns"] = _return_facts(order, today)
+        facts["returns"] = return_facts(order, today)
         return facts
 
 
-def _return_facts(order: dict[str, Any], today: date) -> dict[str, Any]:
+def return_facts(order: dict[str, Any], today: date) -> dict[str, Any]:
     final_sale = [item["name"] for item in order["items"] if item["final_sale"]]
     delivered = order.get("delivered_on")
     if order["status"] != "delivered" or delivered is None:
@@ -70,6 +73,26 @@ def _return_facts(order: dict[str, Any], today: date) -> dict[str, Any]:
             "final_sale_items": final_sale,
         }
     return {"eligible": True, "window_ends": str(ends), "final_sale_items": final_sale}
+
+
+def add_business_days(start: date, days: int) -> date:
+    """The date `days` business days (Monday to Friday) after `start`."""
+    current = start
+    while days > 0:
+        current += timedelta(days=1)
+        if current.weekday() < SATURDAY:
+            days -= 1
+    return current
+
+
+def delivery_window(order: dict[str, Any]) -> tuple[date, date] | None:
+    """When a shipped, undelivered order should arrive, or None if that doesn't apply."""
+    shipped = order.get("shipped_on")
+    days = DELIVERY_DAYS.get(order.get("shipping") or "")
+    if order.get("delivered_on") or not shipped or days is None:
+        return None
+    start = date.fromisoformat(shipped)
+    return add_business_days(start, days[0]), add_business_days(start, days[1])
 
 
 @cache

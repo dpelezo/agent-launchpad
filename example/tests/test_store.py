@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.store import load_store
+from app.store import add_business_days, delivery_window, load_store
 
 pytestmark = pytest.mark.unit
 
@@ -64,3 +64,20 @@ def test_policies_load_with_ids() -> None:
     store = load_store()
     assert len(store.policies) == 9
     assert "P-FINAL-SALE" in store.policy_ids
+
+
+def test_business_days_skip_the_weekend() -> None:
+    saturday = date(2026, 11, 14)
+    assert add_business_days(saturday, 3) == date(2026, 11, 18)
+    assert add_business_days(saturday, 5) == date(2026, 11, 20)
+    assert add_business_days(date(2026, 11, 20), 1) == date(2026, 11, 23)  # Friday to Monday
+
+
+def test_delivery_window_only_for_shipped_undelivered_orders() -> None:
+    shipped = {"shipping": "standard", "shipped_on": "2026-11-14", "delivered_on": None}
+    express = {**shipped, "shipping": "express"}
+    assert delivery_window(shipped) == (date(2026, 11, 18), date(2026, 11, 20))
+    assert delivery_window(express) == (date(2026, 11, 16), date(2026, 11, 17))
+    assert delivery_window({**shipped, "delivered_on": "2026-11-19"}) is None
+    assert delivery_window({**shipped, "shipped_on": None}) is None
+    assert delivery_window({**shipped, "shipping": "pigeon"}) is None
