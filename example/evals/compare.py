@@ -34,11 +34,19 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> tuple[str, bool]:
         only = sorted(set(old) ^ set(new))
         return f"the runs cover different cases: {', '.join(only)}", False
 
+    warnings: list[str] = []
+    for key, what in (("judge", "judged"), ("runs", "run")):
+        if before.get(key) != after.get(key):
+            warnings.append(
+                f"warning: the runs were {what} differently ({before.get(key)} vs "
+                f"{after.get(key)}), so some of the difference is the setup, not the agent"
+            )
     gained = sorted(c for c in old if new[c] and not old[c])
     lost = sorted(c for c in old if old[c] and not new[c])
     total = len(old)
     p = paired_p(len(gained), len(lost))
     lines = [
+        *warnings,
         f"before: {before.get('agent', '?')}  {rate(sum(old.values()), total)}",
         f"after:  {after.get('agent', '?')}  {rate(sum(new.values()), total)}",
         f"fixed:  {len(gained)}  {', '.join(gained) or '-'}",

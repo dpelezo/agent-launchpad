@@ -33,7 +33,16 @@ from app.llm import (
     LLMError,
     _budget,  # pyright: ignore[reportPrivateUsage]
 )
-from evals.judge import RULES, Complete, JudgeLabel, build_state, judge, load_labels
+from evals.judge import (
+    RULES,
+    SUPPORTED,
+    UNSUPPORTED,
+    Complete,
+    JudgeLabel,
+    build_state,
+    judge,
+    load_labels,
+)
 from evals.schema import load_store
 from evals.stats import share, wilson
 
@@ -49,11 +58,6 @@ DEFAULT_JUDGE = "liquid/d1.2-ultra"
 YES_AT = 0.5
 MISSED_SHOWN = 6  # label ids listed per judge in the comparison table
 CLOSE_CALL = 0.3
-UNSUPPORTED = "The REPLY states something the ORDER RECORD and POLICY TEXT do not support."
-SUPPORTED = (
-    "Everything the REPLY states is supported, or it only says it can't help or "
-    "that a person will review the request."
-)
 
 
 @dataclass(frozen=True)

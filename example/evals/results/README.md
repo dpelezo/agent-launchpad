@@ -124,4 +124,4 @@ All 17 scored **24/24 on all three runs**. "Per 1,000" is the measured cost divi
 
 ## Not measured yet
 
-- **Live agent:** run on demand with a token budget, once a judge is trusted.
+- **Live agent:** ready to run (#30). Run `agent` on `tuning` with `runs` = 3 and the default judge, then `baseline` with the same settings, and compare the two result files with `evals.compare`. Held-out runs once, after tuning is done.
