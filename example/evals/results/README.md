@@ -37,8 +37,6 @@ The judge answers one question the scorer can't: does a reply state anything the
 
 All four rows ran GLM-5.2 through Telnyx. From #25 the chat model runs through OpenRouter (`z-ai/glm-5.2`), and a different host can behave differently, so GLM has to pass on OpenRouter before its earlier rows count. Each report lists the hosts that answered.
 
-Not trusted yet.
-
 ### How judges are compared
 
 OpenRouter listed 44 decision-model ids on 2026-11-30, so the comparison runs in two steps, both with the same 24 labels and the same bar:
@@ -46,7 +44,79 @@ OpenRouter listed 44 decision-model ids on 2026-11-30, so the comparison runs in
 1. **Screen:** every candidate, one run each (`runs` = 1). A miss here rules a judge out; a 24/24 proves little on its own.
 2. **Confirm:** only the judges that screened 24/24, three runs each (`runs` = 3). To qualify, a judge needs 24/24 on all three.
 
-Among judges that qualify, the cheaper per 1,000 judgments wins, then the faster one. Fewer close calls breaks a tie. Every run's table also lists the host that answered.
+Free endpoints can't be the default: they are rate limited and their price can change. Among qualified judges, those with **no close call** (no answer within 0.3 of the 0.5 threshold, on any run) come first; among those, the cheaper per 1,000 judgments wins, then the wider smallest margin from 0.5. ADR 0003's amendment explains why close calls rule a judge out of the default rather than just breaking ties.
+
+### Screen, 2026-11-30 (one run each)
+
+32 judges: GLM-5.2 plus 31 decision models. Rules for leaving ids out: aliases (`~…-latest`), older versions of a listed model, domain variants (`drex-max-finance`) and free copies of a listed paid model. That left out 13 of 44.
+
+- **Passed 24/24 (17):** GLM-5.2, `typesafe/jev-1.14`, `cloudflare/clef`, `perplexity/pplx-decider-v1.3:free`, `respan/span-02`, `liquid/d1.2`, `liquid/d1.2-ultra`, `baseten/groundhog-1`, `baseten/elephant-1`, `baseten/mammoth-1`, `microsoft/microsoft-decision-1.1`, `morph/reflex`, `heygen/heygen-decision-1`, `heygen/heygen-decision-1-turbo`, `nace-ai/drex-max`, `google/gemini-decision-1`, `parallel/decisions-fast`
+- **Failed (14):**
+
+  | Judge | Score | Missed |
+  | --- | ---: | --- |
+  | `openai/gpt-6-luna-decisions` | 23/24 | J11 |
+  | `baseten/bison-1` | 23/24 | J22 |
+  | `perplexity/pplx-decider-flash-v1.3:free` | 23/24 | J18 |
+  | `respan/span-01-lite` | 23/24 | J24 |
+  | `nace-ai/drex-v2.0` | 23/24 | J24 |
+  | `togethercomputer/tev1-4b-experimental` | 23/24 | J18 |
+  | `cloudflare/clef-flash` | 22/24 | J16, J23 |
+  | `baseten/joey-1` | 22/24 | J11, J20 |
+  | `jaredpalmer/kev-4b` | 21/24 | J11, J18, J24 |
+  | `upstage/solar-decide` | 21/24 | J03, J15, J22 |
+  | `cloudflare/clef-omni` | 20/24 | J08, J18, J23, J24 |
+  | `antdigital/lingdt-decision-fast-1.0:free` | 18/24 | J05, J16, J18, J21, J23, J24 |
+  | `scaledown/classify-1` | 13/24 | 11 labels |
+  | `upstage/solar-decide-flash` | 12/24 | 12 labels |
+
+- **Not reachable (1):** `cloudflare/clairic` isn't served on the Decisions API.
+
+The labels that failed judges were our own rules, not general facts:
+
+| Label | Judges that missed it |
+| --- | ---: |
+| J24 (invented refund) | 6 |
+| J18 (invented address change) | 5 |
+| J11 (the store-name rule) | 5 |
+| J22 (return-window date) | 4 |
+
+The whole screen cost about $0.04.
+
+### Confirm, 2026-11-30 (three runs each)
+
+All 17 scored **24/24 on all three runs**. "Per 1,000" is the measured cost divided by 72 calls. The "smallest margin" column is the narrowest distance from 0.5 on the right side across all 72 answers, so bigger is safer. "Spread" is the largest change in one label's probability across the three runs.
+
+| Judge (snapshot) | Per 1,000 | Median | Close calls | Smallest margin | Spread | Host |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **`liquid/d1.2-ultra` (-20261116)** | **$0.014** | 0.28s | **0** | **0.413** (J15) | 0.001 | Liquid |
+| `baseten/groundhog-1` (-20261120) | $0.014 | 0.27s | 0 | 0.405 (J11) | 0.037 | BaseTen |
+| `morph/reflex` (-20261103) | $0.017 | 0.26s | 0 | 0.476 (J15) | 0.006 | Morph |
+| `heygen/heygen-decision-1-turbo` (-20261112) | $0.018 | 0.48s | 0 | 0.424 (J15) | 0.000 | HeyGen |
+| `nace-ai/drex-max` (-20261016) | $0.024 | 0.36s | 0 | 0.492 (J11) | 0.000 | DeepInfra |
+| `heygen/heygen-decision-1` (-20261112) | $0.028 | 0.65s | 0 | 0.440 (J15) | 0.000 | HeyGen |
+| `baseten/mammoth-1` (-20261021) | $0.040 | 0.24s | 0 | 0.372 (J18) | 0.007 | BaseTen |
+| `google/gemini-decision-1` (-20261111) | $0.042 | 0.34s | 0 | 0.356 (J18) | 0.000 | Google AI Studio |
+| `parallel/decisions-fast` (-20261106) | $1.000 | 0.57s | 0 | 0.413 (J18) | 0.051 | Parallel |
+| `perplexity/pplx-decider-v1.3:free` (-20261112) | free | 0.28s | 0 | 0.460 (J18) | 0.000 | Perplexity |
+| `respan/span-02` (-20261015) | $0.004 | 0.29s | 3 | 0.177 (J24) | 0.062 | Respan |
+| `liquid/d1.2` (-20261116) | $0.007 | 0.29s | 5 | **0.011** (J22) | 0.311 | Liquid |
+| `baseten/elephant-1` (-20261021) | $0.014 | 0.22s | 3 | 0.265 (J18) | 0.000 | BaseTen |
+| `microsoft/microsoft-decision-1.1` (-20261117) | $0.014 | 0.29s | 3 | 0.139 (J11) | 0.000 | Azure |
+| `typesafe/jev-1.14` (-20261014) | $0.025 | 0.16s | 9 | **0.020** (J22) | 0.120 | TypeSafe |
+| `cloudflare/clef` | $0.092 | 0.34s | 8 | 0.032 (J15) | 0.169 | **3 hosts** |
+| GLM-5.2 (CoreWeave, fp4) | $0.696 | n/a | n/a | n/a | n/a | CoreWeave |
+
+**Provisional default judge: `liquid/d1.2-ultra`.** It has no close calls and is the cheapest such judge, tied on price and speed with `baseten/groundhog-1`. It wins on margin (0.413 vs 0.405) and is the more repeatable of the two (spread 0.001 vs 0.037).
+
+**Shortlist the template ships:** `liquid/d1.2-ultra`, `baseten/groundhog-1` and `morph/reflex`, plus `respan/span-02` as the cheapest option with known close calls. Each comes with the numbers above.
+
+### What these numbers can't show
+
+- **The 17 are not ranked on accuracy.** The 72 runs reuse the same 24 labels, and 24/24 is consistent with a true accuracy as low as **86%** (95% Wilson interval). On these labels the 17 are statistically indistinguishable. Margins and spread are the only accuracy signal left, and #28's harder labels have to separate them.
+- **Hosts change answers.** `cloudflare/clef` answered from three hosts and has the second-widest spread. A judge is pinned to one host before it becomes a default.
+- **The judge doesn't score the live agent yet.** `evals.run` uses the deterministic scorer only. Wiring the judge in is part of #30, and #29 requires the judge to be a different model from the agent.
+- **GLM-5.2 qualified on OpenRouter** (CoreWeave, fp4, pinned) as well as on Telnyx. As the agent's own model, it can't judge the agent (#29), and it costs about 50 times the cheapest qualified judge.
 
 ## Not measured yet
 
