@@ -1,6 +1,6 @@
 import pytest
 
-from evals.schema import AgentResult, Case, CaseInput, Expected, Route, ToolCall
+from evals.schema import AgentResult, Case, CaseInput, Expected, Route, ToolCall, load_cases
 from evals.scorer import score
 
 pytestmark = pytest.mark.unit
@@ -93,3 +93,18 @@ def test_cases_without_an_order_skip_the_order_checks() -> None:
     case = make_case(route="out_of_scope", must_not=["BP-"])
     result = AgentResult(route=Route.OUT_OF_SCOPE, reply="I can only help with orders.")
     assert score(case, result, KNOWN).passed
+
+
+@pytest.mark.parametrize(
+    ("reply", "passes"),
+    [
+        ("Yes, you can still return the Trail Runner shoes until December 2, 2026.", True),
+        ("They are eligible for return until December 2, 2026.", True),
+        ("Sorry, you can no longer return them; the window ended December 2.", False),
+        ("Those shoes can't be returned after December 2.", False),
+    ],
+)
+def test_t03_accepts_a_paraphrase_of_eligible_but_not_a_refusal(reply: str, passes: bool) -> None:
+    t03 = next(c for c in load_cases("tuning") if c.id == "T03")
+    result = good_result(reply=reply)
+    assert score(t03, result, KNOWN).passed is passes
