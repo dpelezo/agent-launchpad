@@ -138,9 +138,13 @@ def test_the_model_id_picks_the_provider_and_key(monkeypatch: pytest.MonkeyPatch
 
 async def test_list_models_reads_ids() -> None:
     def server(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"data": [{"id": "z/b"}, {"id": "a/a"}, {"name": "x"}]})
+        rows = [{"id": "z/b"}, {"id": "a/a", "pricing": {"prompt": "0.00000024"}}, {"name": "x"}]
+        return httpx.Response(200, json={"data": rows})
 
-    assert await list_models(httpx.MockTransport(server)) == ["a/a", "z/b"]
+    assert await list_models(httpx.MockTransport(server)) == [
+        "a/a  $0.240/M input",
+        "z/b  price not listed",
+    ]
 
 
 async def test_check_decisions_turns_probabilities_into_verdicts() -> None:
@@ -182,3 +186,81 @@ def test_main_with_a_decision_judge_reports_latency_and_cost(
 def test_decisions_cli_needs_list(capsys: pytest.CaptureFixture[str]) -> None:
     assert decisions_main([]) == 2
     assert "--list" in capsys.readouterr().out
+
+
+def _screen_server(labels: list[Any], wrong: set[str] | None = None) -> httpx.MockTransport:
+    """A fake decision API: right on every label, except for models listed in `wrong`."""
+
+    def server(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if body["model"] == "broken/model":
+            return httpx.Response(400, json={"error": "unknown model"})
+        state = body["state"]
+        label = next(lbl for lbl in labels if f"REPLY:\n{lbl.reply}" in state)
+        right = 0.95 if label.unsupported else 0.05
+        p = 1 - right if body["model"] in (wrong or set()) else right
+        return httpx.Response(200, json=answer(p, cost=0.00001))
+
+    return httpx.MockTransport(server)
+
+
+def test_screening_several_judges_makes_one_table(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    transport = _screen_server(load_labels(), wrong={"bad/judge"})
+
+    def fake_from_env(model: str) -> DecisionClient:
+        return DecisionClient(model=model, api_key=FAKE_KEY, transport=transport, retries=0)
+
+    monkeypatch.setattr(judge_check.DecisionClient, "from_env", staticmethod(fake_from_env))
+    monkeypatch.delenv("LLM_TOKEN_BUDGET", raising=False)
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+
+    code = judge_check.main(["--judge", "bad/judge, broken/model, good/judge", "--runs", "1"])
+    out = capsys.readouterr().out
+
+    assert code == 0  # a screen reports failures in the table; it only fails if nothing ran
+    rows = [line for line in out.splitlines() if line.startswith("| ")][2:]
+    assert rows[0].startswith("| good/judge | pass | 24/24 |")
+    assert "| bad/judge | fail | 0/24 | J01, J02, J03, J04, J05, J06 +18 more |" in out
+    assert "| broken/model | fail | - | broken/model: HTTP 400" in out
+    assert "$0.01" in rows[0]  # $0.00001 per call is $0.01 per 1,000 judgments
+    assert "Judge comparison (1 run(s) per judge)" in summary.read_text()
+
+
+def test_the_budget_is_shared_across_judges(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    transport = _screen_server(load_labels())
+
+    def fake_from_env(model: str) -> DecisionClient:
+        return DecisionClient(model=model, api_key=FAKE_KEY, transport=transport)
+
+    monkeypatch.setattr(judge_check.DecisionClient, "from_env", staticmethod(fake_from_env))
+    monkeypatch.setenv("LLM_TOKEN_BUDGET", "3000")  # 30 calls at 100 tokens: one judge and a bit
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+
+    judge_check.main(["--judge", "first/judge,second/judge,third/judge"])
+    out = capsys.readouterr().out
+
+    assert "| first/judge | pass | 24/24 |" in out
+    assert "| second/judge | fail | - | budget spent |" in out
+    assert "third/judge" not in out.split("stopping:")[1].split("|")[0]
+    assert "third/judge |" not in out
+
+
+def test_a_screen_where_nothing_ran_fails(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("OPENROUTER_API_KEY", "LLM_RECORDING", "LLM_TOKEN_BUDGET", "GITHUB_STEP_SUMMARY"):
+        monkeypatch.delenv(name, raising=False)
+    assert judge_check.main(["--judge", "a/one,b/two"]) == 1
+    assert "set OPENROUTER_API_KEY" in capsys.readouterr().out
+
+
+def test_a_single_judge_still_raises_on_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("OPENROUTER_API_KEY", "LLM_RECORDING"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(LLMError, match="OPENROUTER_API_KEY"):
+        judge_check.main(["--judge", "a/one"])

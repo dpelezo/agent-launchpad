@@ -80,6 +80,7 @@ async def test_complete_returns_the_reply_and_counts_tokens() -> None:
         "prompt_tokens": 10,
         "completion_tokens": 5,
         "budget": None,
+        "cost_usd": 0.0,
         "providers": {},
     }
 
