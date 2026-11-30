@@ -145,15 +145,16 @@ async def test_three_runs_find_the_flaky_case_and_score_pass3() -> None:
 
     all_runs, _ = await evaluate_runs(agent, cases, known_citations(load_store()), runs=3)
 
-    assert [sum(s.passed for s in run) for run in all_runs] == [8, 7, 8]
+    n = len(cases)
+    assert [sum(s.passed for s in run) for run in all_runs] == [n, n - 1, n]
     assert flaky(all_runs) == [cases[1].id]
     combined = every_run(all_runs)
-    assert sum(s.passed for s in combined) == 7
+    assert sum(s.passed for s in combined) == n - 1
     text = report_runs(cases, all_runs)
-    assert "run 2: 7/8" in text
+    assert f"run 2: {n - 1}/{n}" in text
     assert f"flaky (passed some runs, not all): {cases[1].id}" in text
     assert "pass^3, every run must pass:" in text
-    assert "passed 7/8" in text
+    assert f"passed {n - 1}/{n}" in text
 
 
 async def test_the_judge_can_fail_an_otherwise_perfect_case() -> None:
@@ -171,7 +172,7 @@ def test_main_records_runs_and_judge(tmp_path: Path, capsys: pytest.CaptureFixtu
     main(["--split", "tuning", "--runs", "2", "--out", str(out)])
     printed = capsys.readouterr().out
     assert "runs: 2  judge: none" in printed
-    assert "run 1: 7/8" in printed
+    assert "run 1: 7/12" in printed  # the baseline on tuning
     payload = json.loads(out.read_text())
     assert payload["runs"] == 2
     assert payload["judge"] is None

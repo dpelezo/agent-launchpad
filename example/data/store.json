@@ -159,6 +159,19 @@
       "total": "89.00",
       "returned_on": "2026-11-06",
       "refund": { "amount": "89.00", "issued_on": "2026-11-12" }
+    },
+    {
+      "id": "BP-1009",
+      "email": "ivy.nakamura@example.com",
+      "status": "shipped",
+      "placed_on": "2026-11-17",
+      "shipped_on": "2026-11-19",
+      "delivered_on": null,
+      "shipping": "express",
+      "carrier": "UPS",
+      "tracking": "TRK-9B2E44",
+      "items": [{ "name": "Trailhead water filter", "price": "59.00", "final_sale": false }],
+      "total": "59.00"
     }
   ]
 }
