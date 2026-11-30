@@ -13,7 +13,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-29 | eval PR (#2) | baseline (rules, no model) | none | 7/8 (87.5%, 95% CI 52.9%-97.8%) | 11/16 (68.8%, 95% CI 44.4%-85.8%) | 0 | The floor every real agent must beat. |
 | 2026-11-30 | after #41 | baseline (rules, no model), judged | none; judge `liquid/d1.2-ultra` | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%) | not run | 0 (judge: $0.0003) | Judged now, so it compares fairly with the live agent. Same miss as before (T02: no keyword matched a refund-timing question). The judge's p(unsupported) never went above 0.06: short replies quoting policy text. |
 | 2026-11-30 | after #41 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `liquid/d1.2-ultra` (Liquid) | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 8, 7, 8 | not run | 43,922 (judge: $0.0004) | First scored run. T08 flaky: the judge flagged run 2 at p = 0.58, and runs 1 and 3 scored 0.48 and 0.46. All three replies added claims the record doesn't hold (refund method, return eligibility); run 1 misquoted the refund policy and still passed. |
-| 2026-11-30 | after #43 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `liquid/d1.2-ultra` (Liquid) | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 7, 7, 8 | not run | 45,462 (judge: $0.0004) | After the scope and wording rules. T08 fixed on all 3 runs (judge p at most 0.002). T03 flaky: run 1 lacked the word "eligible", run 2 left out the window citation. Judged by a judge qualified on 24 labels, before the 36-label re-check. |
+| 2026-11-30 | after #43 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `liquid/d1.2-ultra` (Liquid) | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 7, 7, 8 | not run | 45,462 (judge: $0.0004) | After the scope and wording rules. T08 fixed on all 3 runs (judge p at most 0.002). T03 flaky: run 1 lacked the word "eligible", run 2 left out the window citation. Judged by `liquid/d1.2-ultra`, which then failed the 36-label check (32/36), so this run's judge verdicts aren't trustworthy for long replies. The deterministic checks stand. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -62,6 +62,7 @@ The judge answers one question the scorer can't: does a reply state anything the
 | 2026-11-30 | #19 | GLM-5.2 | 24 | 68/72 | 41,542 | J24's label was wrong (fixed in #21). J18 was cut off. |
 | 2026-11-30 | #21 | GLM-5.2 | 24 | 71/72 | 31,696 | J22: right answer, wrong format, no date to check against. |
 | 2026-11-30 | #22 | GLM-5.2 | 24 | 71/72 | 31,784 | J04: NO in 3 tokens with no reasoning (8 such answers so far, all NO). |
+| 2026-11-30 | #44 | `liquid/d1.2-ultra` (Liquid) | 36 | 96/108 (32/36 each run) | about 40,000 | **No longer qualifies.** It missed the same 4 new YES labels on every run: J25 (delivery dates 1 to 5 days late), J29 (return window a day late), J33 (refund policy misquoted) and J35 (unsupported refund method). It caught J32 (wrong fee), so it spots a contradicted number but not a wrong date calculation or a paraphrase that changes a policy. |
 
 All four rows ran GLM-5.2 through Telnyx. From #25 the chat model runs through OpenRouter (`z-ai/glm-5.2`), and a different host can behave differently, so GLM has to pass on OpenRouter before its earlier rows count. Each report lists the hosts that answered.
 
