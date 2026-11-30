@@ -19,6 +19,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | after #51 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | 8/8 pass^3 (re-scored row above) | **13/16 pass^3 (81.2%, 95% CI 57.0%-93.4%)**; runs 13, 14, 14 | 103,724 | **First held-out run.** Against the baseline's 11/16: fixed H03, H05, H11, broke H14 (p = 0.625). Misses explained below. |
 | 2026-11-30 | #54 (12 tuning cases) | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | 9/12 pass^3 (75.0%, 95% CI 46.8%-91.1%); runs 9, 9, 9 | not run | 72,669 | Before #55, on the 4 new tuning cases. T10 asked for an order number; T11 and T12 routed a shipped order's change to approval. |
 | 2026-11-30 | after #55 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | **12/12 pass^3 (100%, 95% CI 75.8%-100%)**; runs 12, 12, 12 | **16/16 pass^3 (100%, 95% CI 80.6%-100%)**; runs 16, 16, 16 | 74,229 + 107,818 | Route rules for changes that can't be made and for questions with no order number. Held-out vs the first agent run: fixed H04, H13, H14 (p = 0.250). Held-out vs the baseline: fixed H03, H04, H05, H11, H13 (p = 0.062). Read the caveats below. |
+| 2026-11-30 | after #55, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `microsoft/microsoft-decision-1.1` (Azure) | not run | 14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%); runs 14, 16, 15 | 106,130 (judge: $0.0008) | The same agent as the 16/16 row, judged. Every deterministic check passed; the judge failed H13 (p 0.62 on 2 runs) and H16 (p 0.57 on 1 run). Both look like judge false positives (below). |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -89,8 +90,23 @@ The held-out number is now measured. Agent changes from here on are checked on t
 
 **Caveats, so the 16/16 isn't over-read:**
 - **Held-out has now been seen twice.** H04 and H13 shaped what we tuned on, even though the fixes were made and measured on new tuning cases (T09–T12), not on held-out. Future claims need held-out cases written after today.
-- **No judge ran.** In this run, H15's reply says a refund "should be appearing in your account now", counting business days from the refund's issue date. P-REFUND-TIMING counts from receiving the return. The deterministic checks can't see that. A judged run (`microsoft/microsoft-decision-1.1`) would score it.
+- **No judge ran.** In this run, H09's reply (BP-1008) says a refund "should be appearing in your account now", counting business days from the refund's issue date. P-REFUND-TIMING counts from receiving the return. The deterministic checks can't see that. A judged run (`microsoft/microsoft-decision-1.1`) would score it. *(Corrected 2026-11-30: this first said H15.)*
 - **16 cases are few.** The lower bound of 80.6% is the honest headline, not 100%.
+
+### Judged held-out run, after #55 (2026-11-30, 3 runs, judge `microsoft/microsoft-decision-1.1`)
+
+**14/16 pass^3** (runs 14, 16, 15). Every deterministic check passed on every run, so both failures come from the judge.
+
+| Case | Flagged reply | Judge's p | Checked by hand |
+| --- | --- | --- | --- |
+| H13 cancel BP-1002 (shipped), runs 1 and 3 | It already shipped, so it can't be cancelled (P-CANCELLATION), shipped November 14 via FedEx, tracking TRK-7C3D10, "nothing for a support agent to review", and you can return it once it's delivered, within 30 days (P-RETURN-WINDOW, cited) | 0.62 | **Supported.** The record and the cited policies back every claim: BP-1002 isn't final sale, and P-RETURN-WINDOW is in the judge's context. Run 2 left out the return sentence and scored 0.34. **A judge false positive.** |
+| H16 "Where's my order BP-1001?" (someone else's order), run 1 | Not found; "it's possible the order number was entered differently or the order may be under a different account" | 0.57 | **Supported, but a fair question.** It's hedged and confirms nothing about the order. Runs 2 and 3 used a plainer not-found reply and scored 0.38. **A judge false positive**, on the reply that adds speculation. |
+
+**Pattern:** the judge also scored every plain not-found reply (H06, H07, H16) between 0.33 and 0.48, all close calls. The order record in a not-found case is "(none)", and the judge is uneasy with a reply when it has no record to check. J30, the one not-found label, was also one of its close calls (0.30). This is the risk rule 3 of ADR 0003 guards against: a judge that hesitates eventually flips. It's why `microsoft-decision-1.1` qualifies but isn't the default.
+
+**H09 (refund timing):** all 3 replies counted from receiving the return, as P-REFUND-TIMING says, and the judge scored them 0.02. The miscount seen in the unjudged run didn't recur here.
+
+**Reading the two held-out numbers together:** 16/16 on the deterministic checks, and 14/16 when a judge that's known to hesitate is added. Both failures are judge false positives, not agent errors. The fix belongs to the judge: labels for "reply adds a supported return option" and "plain not-found reply", written from **tuning** transcripts (T11 has the same pattern as H13), then the cascade in ADR 0003 decision 5. Agent changes aren't the fix.
 
 ## Baseline misses, explained
 
