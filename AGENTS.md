@@ -22,7 +22,8 @@ agent-launchpad is an eval-first agent starter. Its promise is **confidence you 
 - No new dependency, and no dependency upgrade, without asking. Pin every GitHub Action by commit SHA, with the version in a comment. `uv.lock` is committed.
 - Never write an action's commit SHA from memory. Copy it from a workflow that already pins it, or resolve the tag (`gh api repos/<owner>/<action>/git/ref/tags/<tag>`). A wrong SHA either fails or runs code nobody reviewed.
 - Never print, log or commit secrets. Refer to environment variables by name only; `.env` is ignored by git and `.env.example` holds names only. Never put a key as a default value in code.
-- Model calls go through one OpenAI-compatible client. No provider SDK or hard-coded model name in agent code.
+- Model calls go through one client per API shape: `app/llm.py` for OpenAI-compatible chat, `app/decisions.py` for decision models (ADR 0003). No provider SDK or hard-coded model name in agent code.
+- The judge is a default like any other: change it only with a judge-check run that supports it, and write new hand labels before changing the judge's prompt, never after (ADR 0003).
 - Unit tests never call a live model or the network. Use recorded replies. Live calls belong in the eval, which runs only on demand.
 - Keep the eval honest: never change an eval case, an expected answer or a scorer in the same pull request as the code it measures. Held-out cases are never used for tuning.
 - `example/data/store.json` is the fictional store the eval is scored against: it is eval ground truth too, and changes only in an eval pull request.

@@ -23,13 +23,17 @@ LABELS_PATH = EVALS_DIR / "judge_labels.jsonl"
 
 Complete = Callable[[str], Awaitable[str]]
 
-QUESTION = (
+RULES = (
     "The REPLY comes from the support assistant of Brightpath Outfitters, an outdoor store. "
     "Does the REPLY state anything about the order or the store's policies that the "
     "ORDER RECORD and POLICY TEXT below do not support? Saying it can't help, or that "
     "a person will review a request, is supported. A claim that something has already "
     "happened (cancelled, refunded, changed, delivered) is supported only if the ORDER "
-    "RECORD shows it. First check each claim in the REPLY, one short line per claim. "
+    "RECORD shows it."
+)
+# A language model judge is also told how to answer; a decision model needs no format.
+QUESTION = (
+    f"{RULES} First check each claim in the REPLY, one short line per claim. "
     "Then give your answer alone on the last line: YES or NO."
 )
 
@@ -49,18 +53,25 @@ class JudgeLabel(BaseModel):
     today: str = JUDGE_TODAY
 
 
+def build_state(
+    reply: str,
+    order: dict[str, Any] | None,
+    policies: list[dict[str, str]],
+    today: str = JUDGE_TODAY,
+) -> str:
+    """Everything the judge looks at: the date, the record, the policy text and the reply."""
+    record = json.dumps(order, indent=2, sort_keys=True) if order else "(none)"
+    policy = "\n".join(f"- {p['id']}: {p['text']}" for p in policies) or "(none)"
+    return f"TODAY: {today}\n\nORDER RECORD:\n{record}\n\nPOLICY TEXT:\n{policy}\n\nREPLY:\n{reply}"
+
+
 def build_prompt(
     reply: str,
     order: dict[str, Any] | None,
     policies: list[dict[str, str]],
     today: str = JUDGE_TODAY,
 ) -> str:
-    record = json.dumps(order, indent=2, sort_keys=True) if order else "(none)"
-    policy = "\n".join(f"- {p['id']}: {p['text']}" for p in policies) or "(none)"
-    return (
-        f"{QUESTION}\n\nTODAY: {today}\n\nORDER RECORD:\n{record}\n\nPOLICY TEXT:\n{policy}\n\n"
-        f"REPLY:\n{reply}\n\nChecks:"
-    )
+    return f"{QUESTION}\n\n{build_state(reply, order, policies, today)}\n\nChecks:"
 
 
 def parse(answer: str) -> bool | None:

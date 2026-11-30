@@ -24,7 +24,7 @@ One command will give you a working agent, a chat console, an eval set with held
 
 ## How it's built
 
-Every piece is a self-contained recipe ([ADR 0001](docs/adr/0001-everything-is-a-recipe.md)), and [`example/`](example/) is the template's golden output ([ADR 0002](docs/adr/0002-example-is-the-golden-output.md)). Working rules for people and coding agents are in [AGENTS.md](AGENTS.md).
+Every piece is a self-contained recipe ([ADR 0001](docs/adr/0001-everything-is-a-recipe.md)), and [`example/`](example/) is the template's golden output ([ADR 0002](docs/adr/0002-example-is-the-golden-output.md)). Even the eval's judge is picked by measurement, not by habit ([ADR 0003](docs/adr/0003-the-judge-is-chosen-by-measurement.md)). Working rules for people and coding agents are in [AGENTS.md](AGENTS.md).
 
 It grows out of two projects: [docs2mcp](https://github.com/dpelezo/docs2mcp) and [helpdesk-copilot](https://github.com/dpelezo/helpdesk-copilot).
 
