@@ -52,7 +52,8 @@ JUDGE_MAX_TOKENS = 2048
 RAW_SHOWN = 300  # characters of a disagreeing answer printed in the log
 # A decision model answers with a probability of YES (unsupported). At or above this it
 # counts as YES. Answers this close to the threshold are listed as close calls.
-# The judge checked when --judge is left out: the only one at 36/36 on all three runs.
+# The judge checked when --judge is left out: the only one at 36/36 on all three runs (before
+# J37-J42 were added; it needs the 42-label check again).
 # It is not the default for live runs: it has close calls, so under ADR 0003 no judge
 # qualifies as default yet, and live runs use the deterministic checks alone.
 DEFAULT_JUDGE = "microsoft/microsoft-decision-1.1"
