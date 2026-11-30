@@ -24,7 +24,19 @@ The baseline routes by keywords from the policy titles and looks orders up by nu
 
 One miss was a bug in the baseline, not a weakness, and was fixed before recording: its stemming turned "address" into "addre", so address changes never matched (H12). The fix is in the same pull request, and the numbers above are after it.
 
+## The judge
+
+The judge answers one question the scorer can't: does a reply state anything the order record and policy text don't support? A judge is trusted only with **24/24 on all 3 runs** of `judge-check`. How we got here, and why the judge is now chosen by comparison, is in [ADR 0003](../../../docs/adr/0003-the-judge-is-chosen-by-measurement.md).
+
+| Date | After | Judge | Labels | Score (3 runs) | Tokens | What it showed |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 2026-11-30 | #18 | GLM-5.2 | 16 | 47/48 | 23,412 | J08 looped over who approves a cancellation and hit the token limit. |
+| 2026-11-30 | #19 | GLM-5.2 | 24 | 68/72 | 41,542 | J24's label was wrong (fixed in #21). J18 was cut off. |
+| 2026-11-30 | #21 | GLM-5.2 | 24 | 71/72 | 31,696 | J22: right answer, wrong format, no date to check against. |
+| 2026-11-30 | #22 | GLM-5.2 | 24 | 71/72 | 31,784 | J04: NO in 3 tokens with no reasoning (8 such answers so far, all NO). |
+
+Not trusted yet. Next: GLM after #23, then Jev, Clef, Clef-flash and Kev on the same labels.
+
 ## Not measured yet
 
-- **Unsupported claims:** the judge (`evals/judge.py`) catches replies that add plausible but false details. It is trusted only after it agrees with all 24 hand labels in `judge_labels.jsonl`; that check needs the model client from #3.
-- **Live agent:** arrives with #3, run on demand with a token budget.
+- **Live agent:** run on demand with a token budget, once a judge is trusted.

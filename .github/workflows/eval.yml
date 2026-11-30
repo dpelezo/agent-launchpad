@@ -7,11 +7,15 @@ name: eval
 # - baseline:    the rule-based agent over the chosen split. Free: no model.
 # - agent:       the live agent over the chosen split. Paid, capped by token_budget.
 #                Tune on `tuning`; run `heldout` once, to report, never to tune.
-# - judge-check: the judge against its 24 hand labels, 3 times. Paid, capped by token_budget.
+# - judge-check: a judge against its 24 hand labels, 3 times. Paid, capped by token_budget.
+#                `judge` picks it: `glm` (the chat model in LLM_MODEL) or a decision model
+#                id such as typesafe/jev-1.14 or cloudflare/clef (ADR 0003).
+# - decision-models: lists the decision models OpenRouter offers now. Free, no key.
 # Paid tasks record every model reply and upload it, so the run can be replayed free.
 #
-# Needs, for paid tasks: the LLM_API_KEY secret and the LLM_MODEL variable
-# (Settings > Secrets and variables > Actions).
+# Needs (Settings > Secrets and variables > Actions):
+# - the glm judge and the agent: the LLM_API_KEY secret and the LLM_MODEL variable
+# - decision judges: the OPENROUTER_API_KEY secret, or TYPESAFE_API_KEY for typesafe:* ids
 
 on:
   workflow_dispatch:
@@ -19,7 +23,7 @@ on:
       task:
         description: What to run
         type: choice
-        options: [baseline, agent, judge-check]
+        options: [baseline, agent, judge-check, decision-models]
         default: baseline
       split:
         description: Which cases (baseline and agent)
@@ -29,6 +33,9 @@ on:
       token_budget:
         description: Most tokens a paid task may spend
         default: "40000"
+      judge:
+        description: "Judge for judge-check: glm, or a decision model id"
+        default: glm
 
 permissions:
   contents: read
@@ -49,6 +56,7 @@ jobs:
       TASK: ${{ inputs.task }}
       SPLIT: ${{ inputs.split }}
       LLM_TOKEN_BUDGET: ${{ inputs.token_budget }}
+      JUDGE: ${{ inputs.judge }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,14 +95,25 @@ jobs:
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           LLM_RECORDING: record
-          LLM_RECORDING_PATH: .eval-runs/judge.jsonl
         run: |
-          test -n "$LLM_API_KEY" || { echo "The LLM_API_KEY secret is missing."; exit 1; }
-          test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }
+          if [ "$JUDGE" = "glm" ]; then
+            test -n "$LLM_API_KEY" || { echo "The LLM_API_KEY secret is missing."; exit 1; }
+            test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }
+          fi
+          mkdir -p .eval-runs
+          export LLM_RECORDING_PATH=".eval-runs/judge-$(printf '%s' "$JUDGE" | tr -c 'A-Za-z0-9.-' '_').jsonl"
+          set -o pipefail
+          uv run python -m evals.judge_check --judge "$JUDGE" --runs 3 | tee .eval-runs/summary.txt
+
+      - name: Decision models (free)
+        if: inputs.task == 'decision-models'
+        run: |
           mkdir -p .eval-runs
           set -o pipefail
-          uv run python -m evals.judge_check --runs 3 | tee .eval-runs/summary.txt
+          uv run python -m app.decisions --list | tee .eval-runs/summary.txt
 
       - name: Summary
         if: always()

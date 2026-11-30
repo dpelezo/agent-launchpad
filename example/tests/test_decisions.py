@@ -1,0 +1,184 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from app.decisions import (
+    OPENROUTER_URL,
+    TYPESAFE_URL,
+    DecisionClient,
+    list_models,
+)
+from app.decisions import main as decisions_main
+from app.llm import BudgetExceededError, LLMError, NotRecordedError, Recording
+from evals import judge_check
+from evals.judge import load_labels
+from evals.judge_check import check_decisions, close_calls, report
+
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
+
+FAKE_KEY = "test-not-a-real-key"
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+def answer(p: float | None, kind: str = "noul", cost: float = 0.0001) -> dict[str, Any]:
+    body: dict[str, Any] = {"type": kind}
+    if p is not None:
+        body["noul"] = p
+    return {
+        "model": "m",
+        "answers": {"answer": body},
+        "usage": {"input_tokens": 100, "output_tokens": 0, "cost": cost},
+    }
+
+
+def client_returning(*replies: dict[str, Any], **kwargs: Any) -> tuple[DecisionClient, list[Any]]:
+    queue = list(replies)
+    sent: list[httpx.Request] = []
+
+    def server(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=queue.pop(0))
+
+    client = DecisionClient(
+        model="typesafe/jev-1.14",
+        api_key=FAKE_KEY,
+        transport=httpx.MockTransport(server),
+        **kwargs,
+    )
+    return client, sent
+
+
+async def test_yes_no_sends_one_noul_question_and_reads_the_probability() -> None:
+    client, sent = client_returning(answer(0.91))
+    decision = await client.yes_no("state", "Is it unsupported?", "yes means", "no means")
+
+    assert decision.yes == pytest.approx(0.91)
+    body = json.loads(sent[0].content)
+    assert body["model"] == "typesafe/jev-1.14"
+    assert body["state"] == "state"
+    assert body["questions"]["answer"]["type"] == "noul"
+    assert body["questions"]["answer"]["criteria"] == {"true": "yes means", "false": "no means"}
+    assert sent[0].headers["Authorization"] == f"Bearer {FAKE_KEY}"
+    assert client.usage_report()["input_tokens"] == 100
+    assert client.cost == pytest.approx(0.0001)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [answer(None, "refusal"), answer(None), {"answers": {}}, answer(0.4, "choice")],
+)
+async def test_refusals_and_odd_answers_are_no_answer_never_a_no(reply: dict[str, Any]) -> None:
+    client, _ = client_returning(reply)
+    assert (await client.yes_no("s", "q", "y", "n")).yes is None
+
+
+async def test_errors_never_carry_the_key() -> None:
+    def server(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, text=f"bad key {FAKE_KEY}")
+
+    client = DecisionClient(
+        model="m", api_key=FAKE_KEY, transport=httpx.MockTransport(server), retries=0
+    )
+    with pytest.raises(LLMError) as error:
+        await client.yes_no("s", "q", "y", "n")
+    assert FAKE_KEY not in str(error.value)
+    assert "[redacted]" in str(error.value)
+
+
+async def test_the_budget_stops_further_calls() -> None:
+    client, sent = client_returning(answer(0.2), answer(0.2), budget=100)
+    await client.yes_no("s", "q", "y", "n")
+    with pytest.raises(BudgetExceededError):
+        await client.yes_no("s", "q", "y", "n")
+    assert len(sent) == 1
+
+
+async def test_record_then_replay_without_the_network(tmp_path: Path) -> None:
+    path = tmp_path / "rec.jsonl"
+    recorder, _ = client_returning(answer(0.7), recording=Recording.RECORD, recording_path=path)
+    await recorder.yes_no("s", "q", "y", "n")
+
+    def no_network(_request: httpx.Request) -> httpx.Response:
+        raise AssertionError("replay must not call the network")
+
+    replayer = DecisionClient(
+        model="typesafe/jev-1.14",
+        api_key="",
+        recording=Recording.REPLAY,
+        recording_path=path,
+        transport=httpx.MockTransport(no_network),
+    )
+    assert (await replayer.yes_no("s", "q", "y", "n")).yes == pytest.approx(0.7)
+    with pytest.raises(NotRecordedError):
+        await replayer.yes_no("other", "q", "y", "n")
+
+
+def test_the_model_id_picks_the_provider_and_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("OPENROUTER_API_KEY", "TYPESAFE_API_KEY", "LLM_RECORDING", "LLM_TOKEN_BUDGET"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(LLMError, match="OPENROUTER_API_KEY"):
+        DecisionClient.from_env("cloudflare/clef-flash")
+    with pytest.raises(LLMError, match="TYPESAFE_API_KEY"):
+        DecisionClient.from_env("typesafe:jev-latest")
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", FAKE_KEY)
+    monkeypatch.setenv("TYPESAFE_API_KEY", FAKE_KEY)
+    routed = DecisionClient.from_env("cloudflare/clef-flash")
+    direct = DecisionClient.from_env("typesafe:jev-latest")
+    assert (routed.url, routed.model) == (OPENROUTER_URL, "cloudflare/clef-flash")
+    assert (direct.url, direct.model) == (TYPESAFE_URL, "jev-latest")
+
+
+async def test_list_models_reads_ids() -> None:
+    def server(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [{"id": "z/b"}, {"id": "a/a"}, {"name": "x"}]})
+
+    assert await list_models(httpx.MockTransport(server)) == ["a/a", "z/b"]
+
+
+async def test_check_decisions_turns_probabilities_into_verdicts() -> None:
+    labels = load_labels()[:3]  # J01 supported, J02 unsupported, J03 supported
+    client, sent = client_returning(answer(0.1), answer(0.6), answer(None, "refusal"))
+    verdicts = await check_decisions(labels, client)
+
+    assert [v.answer for v in verdicts] == [False, True, None]
+    assert [v.agrees for v in verdicts] == [True, True, False]
+    assert "TODAY: 2026-11-20" in json.loads(sent[0].content)["state"]
+    assert labels[0].reply in json.loads(sent[0].content)["state"]
+    assert "J03: judge said no clear answer" in report(verdicts)
+    assert close_calls(verdicts) == ["  close call J02: p(unsupported) = 0.600"]
+
+
+def test_main_with_a_decision_judge_reports_latency_and_cost(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    labels = load_labels()
+
+    def server(request: httpx.Request) -> httpx.Response:
+        state = json.loads(request.content)["state"]
+        label = next(lbl for lbl in labels if f"REPLY:\n{lbl.reply}" in state)
+        return httpx.Response(200, json=answer(0.95 if label.unsupported else 0.05))
+
+    def fake_from_env(model: str) -> DecisionClient:
+        return DecisionClient(model=model, api_key=FAKE_KEY, transport=httpx.MockTransport(server))
+
+    monkeypatch.setattr(judge_check.DecisionClient, "from_env", staticmethod(fake_from_env))
+    assert judge_check.main(["--judge", "typesafe/jev-1.14", "--runs", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "judge: typesafe/jev-1.14" in out
+    assert "run 2/2: judge agreed with 24/24" in out
+    assert "no close calls" in out
+    assert "latency: median" in out
+    assert '"cost_usd": 0.0048' in out
+
+
+def test_decisions_cli_needs_list(capsys: pytest.CaptureFixture[str]) -> None:
+    assert decisions_main([]) == 2
+    assert "--list" in capsys.readouterr().out
