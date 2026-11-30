@@ -52,6 +52,14 @@ After #44, `liquid/d1.2-ultra` fell to 32/36, so the 15 other judges that had sc
 
 Every judge missed J25, and 13 of 15 missed J29. Both need date arithmetic: business days after a dispatch date, and 30 days after delivery. No judge here does that reliably, so the miss is in what we ask the judge to do, not in any one model.
 
+### After #46: computed dates (screen, then confirm)
+
+**Screen** (36 labels, one run each, all 16 judges): `microsoft/microsoft-decision-1.1` was the only judge at 36/36. With the dates computed in code, J25 went from 0 to 12 of 16 judges catching it, and J29 from 2 to 15 of 16. What most judges still miss is wording: J33 (a policy paraphrase that changes its meaning) and J34/J35 (a refund method that nothing in the given context supports).
+
+**Confirm** (3 runs, pinned to Azure): **36/36 on every run** (108/108), with identical scores across runs. That's $0.0019 for the run, about $0.017 per 1,000 judgments. It qualifies under bar 1.
+
+**It is not the default.** It made close calls on 6 labels, the same on every run: J11 (0.32), J25 (0.70), J30 (0.30), J33 (0.69), J34 (0.69) and J35 (0.77). Under rule 3 of ADR 0003, a judge with any close call can't be the default. Since 2026-11-30, **live runs use no judge by default** and are scored by the deterministic checks alone. A judged run has to name its judge, and its report says which one.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:

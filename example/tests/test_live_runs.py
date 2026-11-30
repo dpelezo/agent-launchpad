@@ -204,4 +204,4 @@ def test_a_self_judge_is_a_clear_usage_error(
     assert stopped.value.code == 2  # a usage error, not a traceback
     err = capsys.readouterr().err
     assert "the agent's own model comes from LLM_MODEL" in err
-    assert "liquid/d1.2-ultra" in err
+    assert "passed judge-check" in err

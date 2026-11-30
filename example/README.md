@@ -33,6 +33,18 @@ uv run python -m evals.judge_check                       # paid: the judge again
 
 Paid runs normally happen on GitHub, started by hand: **Actions → eval → Run workflow**, with a token budget. Each one records every model reply, so it can be replayed later for free.
 
+### Choosing a judge for your agent
+
+No judge is the default. Live runs are scored by the deterministic checks alone unless you name a judge, because a judge is only as good as it is on *your* replies. Our pick failed once the labels looked like real agent replies ([results](evals/results/README.md#the-judge)). Choose yours by measurement, the way [ADR 0003](../docs/adr/0003-the-judge-is-chosen-by-measurement.md) does:
+
+1. **Write hand labels from your own agent's replies** in [`evals/judge_labels.jsonl`](evals/judge_labels.jsonl). Each label is a reply, the order and policies it should be checked against, and whether it states anything they don't support (`unsupported`: true or false). Label each claim against the record, never from a judge's answer. Pair a real reply with a one-detail edit of it, so a judge has to catch that one detail.
+2. **Screen every candidate once.** List the decision models with `uv run python -m app.decisions --list`, then run `judge-check` with a comma list and `runs` = 1. A miss rules a judge out.
+3. **Confirm the survivors** one at a time with `runs` = 3. A judge qualifies only with every label right on every run.
+4. **Pick by the rule:** no free endpoint, no close call (no answer within 0.3 of 0.5), then the cheapest, then the widest margin.
+5. **Pin the host** that answered the confirm run in the `DECISIONS_EXTRA_BODY` variable, for example `{"provider": {"order": ["azure"], "allow_fallbacks": false}}`, so a score never moves because a different host answered.
+
+If no judge passes, look at what the misses have in common before trying more models. Here, every judge missed the labels that needed date arithmetic, and the fix was to compute the dates in code and give them to the judge (`evals/judge.py`, `computed_dates`).
+
 ## Run it
 
 Needs [uv](https://docs.astral.sh/uv/) and Docker.

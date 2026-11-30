@@ -46,8 +46,8 @@ on:
         description: Most tokens a paid task may spend
         default: "40000"
       judge:
-        description: "Judge: the model that checks replies, never the agent's own (that's LLM_MODEL). Default liquid/d1.2-ultra; none = no judge; a comma list screens judges (judge-check)"
-        default: liquid/d1.2-ultra
+        description: "Judge: the model that checks replies, never the agent's own (that's LLM_MODEL). Default none: no judge qualifies as default yet (ADR 0003). A comma list screens judges (judge-check)"
+        default: none
       runs:
         description: "Runs per case (agent, baseline) or per judge (judge-check): 1 to screen, 3 to trust"
         default: "3"
@@ -145,6 +145,7 @@ jobs:
           DECISIONS_EXTRA_BODY: ${{ vars.DECISIONS_EXTRA_BODY }}
           LLM_RECORDING: record
         run: |
+          [ "$JUDGE" != "none" ] || { echo "judge-check needs a judge id or a comma list in the judge input."; exit 1; }
           # A host pin belongs to one model: drop it when several judges run together.
           case "$JUDGE" in *,*) unset DECISIONS_EXTRA_BODY ;; esac
           if [ "$JUDGE" = "glm" ]; then
