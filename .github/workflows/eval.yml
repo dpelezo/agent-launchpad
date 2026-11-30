@@ -111,5 +111,6 @@ jobs:
           path: example/.eval-runs/
           # .eval-runs starts with a dot; upload-artifact skips hidden files unless told not to.
           include-hidden-files: true
-          if-no-files-found: ignore
+          # Fail loudly: a paid run whose recordings are lost can't be replayed or diagnosed.
+          if-no-files-found: error
           retention-days: 30

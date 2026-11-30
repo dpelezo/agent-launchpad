@@ -38,6 +38,7 @@ async def test_disagreements_and_unclear_answers_are_reported() -> None:
         return "maybe" if labels[0].reply in prompt else "YES"
 
     text = report(await check(labels, contrary))
+    assert "raw answer: " in text
     assert "judge agreed with 1/2" in text  # J02 really is unsupported, so YES agrees
     assert "J01: judge said no clear answer, label says NO" in text
     assert "J02:" not in text
