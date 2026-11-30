@@ -298,4 +298,4 @@ def test_the_pin_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_the_default_judge_is_the_measured_one() -> None:
-    assert judge_check.DEFAULT_JUDGE == "liquid/d1.2-ultra"
+    assert judge_check.DEFAULT_JUDGE == "microsoft/microsoft-decision-1.1"

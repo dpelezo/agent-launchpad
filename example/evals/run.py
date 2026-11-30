@@ -4,7 +4,7 @@
     uv run python -m evals.run --agent baseline --split heldout --out .eval-runs/baseline.json
 
     OPENROUTER_API_KEY=... LLM_MODEL=... uv run python -m evals.run --agent live \
-        --split tuning --runs 3 --judge liquid/d1.2-ultra
+        --split tuning --runs 3
     LLM_RECORDING=replay LLM_RECORDING_PATH=... uv run python -m evals.run --agent live
 
 `baseline` is free. `live` is the real agent: paid when it calls the model, free when it
@@ -186,7 +186,7 @@ def main(argv: list[str] | None = None) -> None:
         # A setup mistake, not a crash: say what to change, and spend nothing.
         parser.error(
             f"{error}. The judge checks the agent's replies; the agent's own model "
-            "comes from LLM_MODEL. Use the default judge, liquid/d1.2-ultra."
+            "comes from LLM_MODEL. Pick a judge that passed judge-check (evals/results/README.md)."
         )
     cases = load_cases(args.split)
     agent = build_agent(args.agent)
