@@ -183,13 +183,22 @@ class DecisionClient:
 
 
 async def list_models(transport: httpx.AsyncBaseTransport | None = None) -> list[str]:
-    """The decision models OpenRouter lists right now. Needs no key and costs nothing."""
+    """The decision models OpenRouter lists right now, with their input price per
+    million tokens when it is listed. Needs no key and costs nothing."""
     async with httpx.AsyncClient(timeout=30.0, transport=transport) as http:
         response = await http.get(OPENROUTER_MODELS_URL)
     if response.status_code != HTTP_OK:
         raise LLMError(f"listing decision models: HTTP {response.status_code}")
     rows: list[dict[str, Any]] = response.json().get("data") or []
-    return sorted(str(row["id"]) for row in rows if "id" in row)
+    lines: list[str] = []
+    for row in sorted((r for r in rows if "id" in r), key=lambda r: str(r["id"])):
+        pricing: dict[str, Any] = row.get("pricing") or {}
+        try:
+            price = f"${float(pricing['prompt']) * 1_000_000:.3f}/M input"
+        except KeyError, TypeError, ValueError:
+            price = "price not listed"
+        lines.append(f"{row['id']}  {price}")
+    return lines
 
 
 def main(argv: list[str] | None = None) -> int:

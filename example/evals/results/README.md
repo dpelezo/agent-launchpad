@@ -37,7 +37,16 @@ The judge answers one question the scorer can't: does a reply state anything the
 
 All four rows ran GLM-5.2 through Telnyx. From #25 the chat model runs through OpenRouter (`z-ai/glm-5.2`), and a different host can behave differently, so GLM has to pass on OpenRouter before its earlier rows count. Each report lists the hosts that answered.
 
-Not trusted yet. Next: GLM after #23 on OpenRouter, then Jev, Clef, Clef-flash and Kev on the same labels.
+Not trusted yet.
+
+### How judges are compared
+
+OpenRouter listed 44 decision-model ids on 2026-11-30, so the comparison runs in two steps, both with the same 24 labels and the same bar:
+
+1. **Screen:** every candidate, one run each (`runs` = 1). A miss here rules a judge out; a 24/24 proves little on its own.
+2. **Confirm:** only the judges that screened 24/24, three runs each (`runs` = 3). To qualify, a judge needs 24/24 on all three.
+
+Among judges that qualify, the cheaper per 1,000 judgments wins, then the faster one. Fewer close calls breaks a tie. Every run's table also lists the host that answered.
 
 ## Not measured yet
 

@@ -105,6 +105,8 @@ class ChatClient:
     prompt_tokens: int = field(default=0, init=False)
     completion_tokens: int = field(default=0, init=False)
     calls: int = field(default=0, init=False)
+    # Dollars, when the endpoint reports them in usage.cost (OpenRouter does).
+    cost: float = field(default=0.0, init=False)
     # Which upstream host answered, when the endpoint says (OpenRouter does). A change of
     # host can change results, so eval reports print it.
     providers: dict[str, int] = field(default_factory=dict[str, int], init=False)
@@ -132,6 +134,7 @@ class ChatClient:
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
             "budget": self.budget,
+            "cost_usd": round(self.cost, 6),
             "providers": dict(self.providers),
         }
 
@@ -201,6 +204,7 @@ class ChatClient:
         self.calls += 1
         self.prompt_tokens += int(usage.get("prompt_tokens") or 0)
         self.completion_tokens += int(usage.get("completion_tokens") or 0)
+        self.cost += float(usage.get("cost") or 0.0)
         provider = data.get("provider")
         if isinstance(provider, str) and provider:
             self.providers[provider] = self.providers.get(provider, 0) + 1

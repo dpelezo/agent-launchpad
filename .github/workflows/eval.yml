@@ -7,10 +7,13 @@ name: eval
 # - baseline:    the rule-based agent over the chosen split. Free: no model.
 # - agent:       the live agent over the chosen split. Paid, capped by token_budget.
 #                Tune on `tuning`; run `heldout` once, to report, never to tune.
-# - judge-check: a judge against its 24 hand labels, 3 times. Paid, capped by token_budget.
-#                `judge` picks it: `glm` (the chat model in LLM_MODEL) or a decision model
-#                id such as typesafe/jev-1.14 or cloudflare/clef (ADR 0003).
-# - decision-models: lists the decision models OpenRouter offers now. Free, no key.
+# - judge-check: judges against the 24 hand labels. Paid, capped by token_budget, which
+#                all judges in one run share. `judge` is `glm` (the chat model in
+#                LLM_MODEL), a decision model id such as typesafe/jev-1.14, or several,
+#                comma-separated: then the run ends with a comparison table (ADR 0003).
+#                Screen many judges with runs = 1; confirm the winners with runs = 3.
+# - decision-models: lists the decision models OpenRouter offers now, with input prices.
+#                Free, no key.
 # Paid tasks record every model reply and upload it, so the run can be replayed free.
 #
 # Needs (Settings > Secrets and variables > Actions):
@@ -38,8 +41,11 @@ on:
         description: Most tokens a paid task may spend
         default: "40000"
       judge:
-        description: "Judge for judge-check: glm, or a decision model id"
+        description: "Judge(s) for judge-check: glm, a decision model id, or several, comma-separated"
         default: glm
+      runs:
+        description: "Runs per judge for judge-check: 1 to screen, 3 to trust"
+        default: "3"
 
 permissions:
   contents: read
@@ -61,6 +67,7 @@ jobs:
       SPLIT: ${{ inputs.split }}
       LLM_TOKEN_BUDGET: ${{ inputs.token_budget }}
       JUDGE: ${{ inputs.judge }}
+      RUNS: ${{ inputs.runs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,9 +120,16 @@ jobs:
             test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }
           fi
           mkdir -p .eval-runs
-          export LLM_RECORDING_PATH=".eval-runs/judge-$(printf '%s' "$JUDGE" | tr -c 'A-Za-z0-9.-' '_').jsonl"
+          case "$JUDGE" in
+            *,*) export LLM_RECORDING_PATH=".eval-runs/judges.jsonl" ;;
+            *) export LLM_RECORDING_PATH=".eval-runs/judge-$(printf '%s' "$JUDGE" | tr -c 'A-Za-z0-9.-' '_').jsonl" ;;
+          esac
+          case "$RUNS" in
+            [1-9]) ;;
+            *) echo "runs must be a whole number from 1 to 9"; exit 1 ;;
+          esac
           set -o pipefail
-          uv run python -m evals.judge_check --judge "$JUDGE" --runs 3 | tee .eval-runs/summary.txt
+          uv run python -m evals.judge_check --judge "$JUDGE" --runs "$RUNS" | tee .eval-runs/summary.txt
 
       - name: Decision models (free)
         if: inputs.task == 'decision-models'
