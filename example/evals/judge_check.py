@@ -9,9 +9,10 @@ Paid when run live; free when replaying a recorded run. Exits 1 on any disagreem
 any run, so a workflow fails loudly instead of trusting a judge that is wrong. The same
 model can answer the same prompt differently, so one clean run is not enough to trust it.
 
-`--judge glm` (the default) uses the chat model in LLM_MODEL. Any other value is a
-decision model (Jev, Clef, Kev; see app/decisions.py), asked the same question about the
-same labels, so judges can be compared on equal terms. ADR 0003 explains why.
+`--judge` defaults to DEFAULT_JUDGE, the decision model picked by the comparison of
+2026-11-30 (evals/results/README.md). `glm` uses the chat model in LLM_MODEL; any other
+value is a decision model (see app/decisions.py), asked the same question about the same
+labels, so judges are compared on equal terms. ADR 0003 explains why.
 """
 
 from __future__ import annotations
@@ -41,6 +42,9 @@ JUDGE_MAX_TOKENS = 2048
 RAW_SHOWN = 300  # characters of a disagreeing answer printed in the log
 # A decision model answers with a probability of YES (unsupported). At or above this it
 # counts as YES. Answers this close to the threshold are listed as close calls.
+# Picked by measurement (ADR 0003 and its amendment): no close calls, cheapest such,
+# widest margin. Provisional until the harder labels of #28 rerun the confirm.
+DEFAULT_JUDGE = "liquid/d1.2-ultra"
 YES_AT = 0.5
 MISSED_SHOWN = 6  # label ids listed per judge in the comparison table
 CLOSE_CALL = 0.3
@@ -232,6 +236,7 @@ def run_decisions(row: Row, runs: int, budget: int | None) -> None:
             print(f"latency: median {ordered[len(ordered) // 2]:.3f}s, max {ordered[-1]:.3f}s")
     finally:
         row.calls, row.cost, row.tokens = client.calls, client.cost, client.used
+        row.hosts = dict(client.providers)
         print("usage:", json.dumps(client.usage_report()))
 
 
@@ -239,7 +244,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=1, help="check every label this many times")
     parser.add_argument(
-        "--judge", default="glm", help="glm, a decision model id, or several, comma-separated"
+        "--judge",
+        default=DEFAULT_JUDGE,
+        help="glm, a decision model id, or several, comma-separated",
     )
     args = parser.parse_args(argv)
     judges = [j.strip() for j in args.judge.split(",") if j.strip()]

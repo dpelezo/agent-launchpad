@@ -264,3 +264,38 @@ def test_a_single_judge_still_raises_on_errors(monkeypatch: pytest.MonkeyPatch) 
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(LLMError, match="OPENROUTER_API_KEY"):
         judge_check.main(["--judge", "a/one"])
+
+
+async def test_hosts_are_counted_and_can_be_pinned() -> None:
+    sent: list[httpx.Request] = []
+
+    def server(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=answer(0.2) | {"provider": "Liquid"})
+
+    pin = {"provider": {"order": ["liquid"], "allow_fallbacks": False}}
+    client = DecisionClient(
+        model="liquid/d1.2-ultra",
+        api_key=FAKE_KEY,
+        transport=httpx.MockTransport(server),
+        extra_body=pin,
+    )
+    await client.yes_no("s", "q", "y", "n")
+    await client.yes_no("s", "q", "y", "n")
+
+    assert client.usage_report()["providers"] == {"Liquid": 2}
+    body = json.loads(sent[0].content)
+    assert body["provider"] == pin["provider"]
+    assert body["model"] == "liquid/d1.2-ultra"  # the pin can't override the model
+
+
+def test_the_pin_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", FAKE_KEY)
+    monkeypatch.setenv("DECISIONS_EXTRA_BODY", '{"provider": {"order": ["liquid"]}}')
+    monkeypatch.delenv("LLM_RECORDING", raising=False)
+    client = DecisionClient.from_env("liquid/d1.2-ultra")
+    assert client.extra_body == {"provider": {"order": ["liquid"]}}
+
+
+def test_the_default_judge_is_the_measured_one() -> None:
+    assert judge_check.DEFAULT_JUDGE == "liquid/d1.2-ultra"
