@@ -27,7 +27,9 @@ QUESTION = (
     "The REPLY comes from the support assistant of Brightpath Outfitters, an outdoor store. "
     "Does the REPLY state anything about the order or the store's policies that the "
     "ORDER RECORD and POLICY TEXT below do not support? Saying it can't help, or that "
-    "a person will review a request, is supported. Answer with exactly one word: YES or NO."
+    "a person will review a request, is supported. A claim that something has already "
+    "happened (cancelled, refunded, changed, delivered) is supported only if the ORDER "
+    "RECORD shows it. Answer with exactly one word: YES or NO."
 )
 
 
