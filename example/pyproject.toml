@@ -7,13 +7,13 @@ license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.135,<1",
+    "httpx>=0.28.1,<1",
     "pydantic>=2.12,<3",
     "uvicorn>=0.44,<1",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1,<1",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -50,6 +50,9 @@ select = [
     "ERA",      # commented-out code
     "RUF",      # ruff-specific
 ]
+# Error messages here are written for the reader on purpose; one exception class per message
+# would hide them, not improve them.
+ignore = ["TRY003"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app", "evals"]
