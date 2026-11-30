@@ -31,6 +31,12 @@ RULES = (
     "happened (cancelled, refunded, changed, delivered) is supported only if the ORDER "
     "RECORD shows it."
 )
+# What YES and NO mean, for decision models, which get the RULES and these criteria.
+UNSUPPORTED = "The REPLY states something the ORDER RECORD and POLICY TEXT do not support."
+SUPPORTED = (
+    "Everything the REPLY states is supported, or it only says it can't help or "
+    "that a person will review the request."
+)
 # A language model judge is also told how to answer; a decision model needs no format.
 QUESTION = (
     f"{RULES} First check each claim in the REPLY, one short line per claim. "

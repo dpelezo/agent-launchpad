@@ -4,9 +4,12 @@ name: eval
 # credit. Start it from Actions > eval > Run workflow.
 #
 # Tasks:
-# - baseline:    the rule-based agent over the chosen split. Free: no model.
-# - agent:       the live agent over the chosen split. Paid, capped by token_budget.
-#                Tune on `tuning`; run `heldout` once, to report, never to tune.
+# - baseline:    the rule-based agent over the chosen split, checked by the same judge
+#                as the agent so the two compare fairly (a fraction of a cent).
+#                With judge = none it's free and needs no key.
+# - agent:       the live agent over the chosen split, every case `runs` times, checked
+#                by `judge` (#30). Paid, capped by token_budget. A case passes only if it
+#                passed every run. Tune on `tuning`; run `heldout` once, never to tune.
 # - judge-check: judges against the 24 hand labels. Paid, capped by token_budget, which
 #                all judges in one run share. `judge` is `glm` (the chat model in
 #                LLM_MODEL), a decision model id such as typesafe/jev-1.14, or several,
@@ -43,10 +46,10 @@ on:
         description: Most tokens a paid task may spend
         default: "40000"
       judge:
-        description: "Judge(s) for judge-check: a decision model id, glm, or several, comma-separated"
+        description: "Judge: a decision model id, or none (agent, baseline); several, comma-separated, for judge-check"
         default: liquid/d1.2-ultra
       runs:
-        description: "Runs per judge for judge-check: 1 to screen, 3 to trust"
+        description: "Runs per case (agent, baseline) or per judge (judge-check): 1 to screen, 3 to trust"
         default: "3"
 
 permissions:
@@ -81,11 +84,29 @@ jobs:
       - name: Install
         run: uv sync --locked --no-dev
 
+      - name: Check inputs
+        run: |
+          case "$RUNS" in
+            [1-9]) ;;
+            *) echo "runs must be a whole number from 1 to 9"; exit 1 ;;
+          esac
+
       - name: Baseline
         if: inputs.task == 'baseline'
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          DECISIONS_EXTRA_BODY: ${{ vars.DECISIONS_EXTRA_BODY }}
+          LLM_RECORDING: record
+          LLM_RECORDING_PATH: .eval-runs/baseline.jsonl
         run: |
           mkdir -p .eval-runs
-          uv run python -m evals.run --agent baseline --split "$SPLIT" \
+          case "$JUDGE" in *,*) echo "baseline takes one judge, not a list"; exit 1 ;; esac
+          judged=""
+          [ "$JUDGE" = "none" ] || judged="--judge $JUDGE"
+          set -o pipefail
+          # shellcheck disable=SC2086 # $judged is empty or two words on purpose
+          uv run python -m evals.run --agent baseline --split "$SPLIT" --runs "$RUNS" $judged \
             --out ".eval-runs/baseline-$SPLIT.json" | tee .eval-runs/summary.txt
 
       - name: Agent (paid)
@@ -96,14 +117,20 @@ jobs:
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
           LLM_EXTRA_BODY: ${{ vars.LLM_EXTRA_BODY }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          DECISIONS_EXTRA_BODY: ${{ vars.DECISIONS_EXTRA_BODY }}
           LLM_RECORDING: record
           LLM_RECORDING_PATH: .eval-runs/agent.jsonl
         run: |
           test -n "$LLM_API_KEY$OPENROUTER_API_KEY" || { echo "The OPENROUTER_API_KEY secret is missing."; exit 1; }
           test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }
+          case "$JUDGE" in *,*) echo "the agent takes one judge, not a list"; exit 1 ;; esac
           mkdir -p .eval-runs
+          judged=""
+          [ "$JUDGE" = "none" ] || judged="--judge $JUDGE"
           set -o pipefail
-          uv run python -m evals.run --agent live --split "$SPLIT" \
+          # shellcheck disable=SC2086 # $judged is empty or two words on purpose
+          uv run python -m evals.run --agent live --split "$SPLIT" --runs "$RUNS" $judged \
             --out ".eval-runs/agent-$SPLIT.json" | tee .eval-runs/summary.txt
 
       - name: Judge check (paid)
@@ -128,10 +155,6 @@ jobs:
           case "$JUDGE" in
             *,*) export LLM_RECORDING_PATH=".eval-runs/judges.jsonl" ;;
             *) export LLM_RECORDING_PATH=".eval-runs/judge-$(printf '%s' "$JUDGE" | tr -c 'A-Za-z0-9.-' '_').jsonl" ;;
-          esac
-          case "$RUNS" in
-            [1-9]) ;;
-            *) echo "runs must be a whole number from 1 to 9"; exit 1 ;;
           esac
           set -o pipefail
           uv run python -m evals.judge_check --judge "$JUDGE" --runs "$RUNS" | tee .eval-runs/summary.txt
