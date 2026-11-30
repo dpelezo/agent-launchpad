@@ -86,6 +86,8 @@ The judge answers one question the scorer can't: does a reply state anything the
 | 2026-11-30 | #22 | GLM-5.2 | 24 | 71/72 | 31,784 | J04: NO in 3 tokens with no reasoning (8 such answers so far, all NO). |
 | 2026-11-30 | #44 | `liquid/d1.2-ultra` (Liquid) | 36 | 96/108 (32/36 each run) | about 40,000 | **No longer qualifies.** It missed the same 4 new YES labels on every run: J25 (delivery dates 1 to 5 days late), J29 (return window a day late), J33 (refund policy misquoted) and J35 (unsupported refund method). It caught J32 (wrong fee), so it spots a contradicted number but not a wrong date calculation or a paraphrase that changes a policy. |
 
+**What "supported" means for the judge.** A claim is supported only by the order record and the policies the reply cites (or its case expects), because that's all the judge is shown. A true claim with nothing behind it in that context is still unsupported. That's why J34 and J35 are YES: they say a cancelled order's refund went "to your original payment method". The record doesn't say where the refund went, and the reply cites no policy. The only policy that mentions the payment method, P-REFUND-TIMING, covers returns, and this order was never shipped, so nothing came back. The agent's prompt requires a citation for every policy a reply relies on, and this check enforces that. Decided on 2026-11-30.
+
 All four rows ran GLM-5.2 through Telnyx. From #25 the chat model runs through OpenRouter (`z-ai/glm-5.2`), and a different host can behave differently, so GLM has to pass on OpenRouter before its earlier rows count. Each report lists the hosts that answered.
 
 ### How judges are compared
