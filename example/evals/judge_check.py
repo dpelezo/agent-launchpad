@@ -1,15 +1,17 @@
 """Check the judge against the hand labels. It is trusted only if it agrees with all of them.
 
-    LLM_MODEL=... LLM_API_KEY=... uv run python -m evals.judge_check
+    LLM_MODEL=... LLM_API_KEY=... uv run python -m evals.judge_check --runs 3
     LLM_RECORDING=replay LLM_RECORDING_PATH=evals/recordings/judge.jsonl LLM_MODEL=... \\
         uv run python -m evals.judge_check
 
-Paid when run live; free when replaying a recorded run. Exits 1 on any disagreement,
-so a workflow fails loudly instead of trusting a judge that is wrong.
+Paid when run live; free when replaying a recorded run. Exits 1 on any disagreement in
+any run, so a workflow fails loudly instead of trusting a judge that is wrong. The same
+model can answer the same prompt differently, so one clean run is not enough to trust it.
 """
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import sys
@@ -20,7 +22,9 @@ from app.llm import ChatClient
 from evals.judge import Complete, JudgeLabel, judge, load_labels
 from evals.schema import load_store
 
-JUDGE_MAX_TOKENS = 512
+# Reasoning models think before answering; GLM-5.2 used up to 512 tokens on one
+# label and was cut off before saying YES or NO.
+JUDGE_MAX_TOKENS = 2048
 RAW_SHOWN = 300  # characters of a disagreeing answer printed in the log
 
 
@@ -46,6 +50,8 @@ def as_complete(client: ChatClient) -> Complete:
     async def complete(prompt: str) -> str:
         messages = [{"role": "user", "content": prompt}]
         reply = await client.complete(messages, max_tokens=JUDGE_MAX_TOKENS)
+        if reply.truncated:
+            return f"[stopped at the {JUDGE_MAX_TOKENS}-token limit before answering]"
         return reply.content
 
     return complete
@@ -79,13 +85,20 @@ def report(verdicts: list[Verdict]) -> str:
     return "\n".join(lines)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs", type=int, default=1, help="check every label this many times")
+    args = parser.parse_args(argv)
+
     client = ChatClient.from_env()
-    verdicts = asyncio.run(check(load_labels(), as_complete(client)))
     print(f"model: {client.model}  recording: {client.recording}")
-    print(report(verdicts))
+    clean = True
+    for run in range(1, args.runs + 1):
+        verdicts = asyncio.run(check(load_labels(), as_complete(client)))
+        print(f"run {run}/{args.runs}: {report(verdicts)}")
+        clean = clean and all(v.agrees for v in verdicts)
     print("usage:", json.dumps(client.usage_report()))
-    return 0 if all(v.agrees for v in verdicts) else 1
+    return 0 if clean else 1
 
 
 if __name__ == "__main__":
