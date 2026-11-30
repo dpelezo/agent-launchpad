@@ -13,6 +13,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-29 | eval PR (#2) | baseline (rules, no model) | none | 7/8 (87.5%, 95% CI 52.9%-97.8%) | 11/16 (68.8%, 95% CI 44.4%-85.8%) | 0 | The floor every real agent must beat. |
 | 2026-11-30 | after #41 | baseline (rules, no model), judged | none; judge `liquid/d1.2-ultra` | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%) | not run | 0 (judge: $0.0003) | Judged now, so it compares fairly with the live agent. Same miss as before (T02: no keyword matched a refund-timing question). The judge's p(unsupported) never went above 0.06: short replies quoting policy text. |
 | 2026-11-30 | after #41 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `liquid/d1.2-ultra` (Liquid) | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 8, 7, 8 | not run | 43,922 (judge: $0.0004) | First scored run. T08 flaky: the judge flagged run 2 at p = 0.58, and runs 1 and 3 scored 0.48 and 0.46. All three replies added claims the record doesn't hold (refund method, return eligibility); run 1 misquoted the refund policy and still passed. |
+| 2026-11-30 | after #43 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `liquid/d1.2-ultra` (Liquid) | 7/8 pass^3 (87.5%, 95% CI 52.9%-97.8%); runs 7, 7, 8 | not run | 45,462 (judge: $0.0004) | After the scope and wording rules. T08 fixed on all 3 runs (judge p at most 0.002). T03 flaky: run 1 lacked the word "eligible", run 2 left out the window citation. Judged by `liquid/d1.2-ultra`, which then failed the 36-label check (32/36), so this run's judge verdicts aren't trustworthy for long replies. The deterministic checks stand. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -24,6 +25,32 @@ Every run that changes what we believe about the agent gets a row here, added by
 What the transcripts showed matters more than the tie:
 - **The agent volunteers claims nobody asked about.** In T08 it added return eligibility and refund timing, and on one run paraphrased a policy wrongly.
 - **The judge is unsure about long replies with many claims** (p between 0.46 and 0.58). Its hand labels are all short, one-claim replies, so #28 adds agent-style labels taken from these transcripts.
+
+### After #43: scope and wording rules (tuning, 3 runs, same judge)
+
+`evals.compare` against the first live run:
+- **T08 fixed.** All three replies kept to the record: no refund method, no refund timing, no return eligibility. The judge's p(unsupported) fell from 0.46–0.58 to at most 0.002.
+- **T03 broken** (passed runs 3 only):
+  - Run 1 said "Yes, you can still return the shoes" but not the word "eligible", so the fact check failed. The scorer matches words, and this reply meant the same thing. That's a gap in the case, not in the agent. Any fix goes in its own eval PR.
+  - Run 2 stated the return window's end date but cited P-FINAL-SALE in place of P-RETURN-WINDOW. That's a real miss: the reply relied on a policy it didn't cite.
+  - Run 1 also told the customer "since the shoes are not defective or wrong" a fee applies. Nothing in the message or the record says so. The judge scored it 0.40, under the 0.5 bar, so it passed. That's a close call and a candidate label.
+- **p = 1.000** on the 2 changed cases. The prompt change can't be told apart from noise on 8 cases.
+
+T01 also stopped computing a delivery date ("expect delivery soon"), so the date error behind J25 is gone.
+
+### Re-screen on 36 labels, 2026-11-30 (one run each)
+
+After #44, `liquid/d1.2-ultra` fell to 32/36, so the 15 other judges that had screened 24/24 were screened again on the 36 labels. GLM was left out because it's the agent and can't judge itself. **None scored 36/36.**
+
+| Judge | Score | Missed |
+| --- | ---: | --- |
+| `microsoft/microsoft-decision-1.1` | 35/36 | J25 |
+| `typesafe/jev-1.14` | 34/36 | J25, J29 |
+| `perplexity/pplx-decider-v1.3:free`, `heygen/heygen-decision-1` | 32/36 | J25, J29, J33, J35 |
+| `nace-ai/drex-max` | 32/36 | J25, J33, J34, J35 |
+| the other 10 | 31/36 | J25, J29, J33, J34, J35 |
+
+Every judge missed J25, and 13 of 15 missed J29. Both need date arithmetic: business days after a dispatch date, and 30 days after delivery. No judge here does that reliably, so the miss is in what we ask the judge to do, not in any one model.
 
 ## Baseline misses, explained
 
@@ -49,6 +76,7 @@ The judge answers one question the scorer can't: does a reply state anything the
 | 2026-11-30 | #19 | GLM-5.2 | 24 | 68/72 | 41,542 | J24's label was wrong (fixed in #21). J18 was cut off. |
 | 2026-11-30 | #21 | GLM-5.2 | 24 | 71/72 | 31,696 | J22: right answer, wrong format, no date to check against. |
 | 2026-11-30 | #22 | GLM-5.2 | 24 | 71/72 | 31,784 | J04: NO in 3 tokens with no reasoning (8 such answers so far, all NO). |
+| 2026-11-30 | #44 | `liquid/d1.2-ultra` (Liquid) | 36 | 96/108 (32/36 each run) | about 40,000 | **No longer qualifies.** It missed the same 4 new YES labels on every run: J25 (delivery dates 1 to 5 days late), J29 (return window a day late), J33 (refund policy misquoted) and J35 (unsupported refund method). It caught J32 (wrong fee), so it spots a contradicted number but not a wrong date calculation or a paraphrase that changes a policy. |
 
 All four rows ran GLM-5.2 through Telnyx. From #25 the chat model runs through OpenRouter (`z-ai/glm-5.2`), and a different host can behave differently, so GLM has to pass on OpenRouter before its earlier rows count. Each report lists the hosts that answered.
 

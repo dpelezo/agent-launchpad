@@ -84,7 +84,7 @@ Applied to the confirm run of 2026-11-30, this gives `liquid/d1.2-ultra`. The ch
 
 ## Amendment, 2026-11-30: code computes the dates, the judge compares them
 
-#44 added 12 labels taken from the live agent's replies. Bar 1 is now 36/36 on all three runs. `liquid/d1.2-ultra` dropped to 32/36. Re-screening the 15 other judges that had qualified found none at 36/36. Every one missed J25, a delivery range 1 to 5 days late. 14 of 15 missed J29, a return window one day late. Both labels need date arithmetic: business days after dispatch, and 30 days after delivery. The same judges caught J32, a wrong fee that contradicts the record directly, at p > 0.99.
+#44 added 12 labels taken from the live agent's replies. Bar 1 is now 36/36 on all three runs. `liquid/d1.2-ultra` dropped to 32/36. Re-screening the 15 other judges that had qualified found none at 36/36. Every one missed J25, a delivery range 1 to 5 days late. 13 of 15 missed J29, a return window one day late. Both labels need date arithmetic: business days after dispatch, and 30 days after delivery. The same judges caught J32, a wrong fee that contradicts the record directly, at p ≥ 0.93.
 
 So no judge model fails here alone: we were asking for arithmetic, a job for code. The agent already follows this rule: `lookup_order` gives it `returns.window_ends` so it never works dates out. The judge now gets the same treatment. `build_state` adds a "COMPUTED FROM THE RECORD (exact)" section with the return window and, for a shipped order not yet delivered, the expected delivery range. Both come from `app/store.py`, the code that gives the agent its facts.
 
