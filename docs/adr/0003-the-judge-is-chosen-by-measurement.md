@@ -67,3 +67,17 @@ Published benchmarks don't settle it for us. Our labels need date arithmetic, a 
 - Cloudflare, "Introducing Clef": https://blog.cloudflare.com/clef-decision-models/
 - Kev: https://github.com/jaredpalmer/kev
 - Clef and Clef-flash RAGTruth scores, as reported by Towards AI: https://pub.towardsai.net/cloudflares-answer-to-jev-a6731c537b90
+
+## Amendment, 2026-11-30: the selection rule, stated exactly
+
+Decision 3 said close calls "count against" a candidate, and the results README said they "break a tie". The two disagree, and we only noticed once 17 judges had qualified. Read literally, "cheapest first" picks `respan/span-02`, which answered one label at about 0.7 on every run. We are recording the deviation rather than quietly choosing the reading that suits us.
+
+The rule, from now on:
+
+1. To qualify, a judge needs 24/24 on all three runs.
+2. A free endpoint can't be the default: it is rate limited and its price can change.
+3. A judge with any close call (an answer within 0.3 of the 0.5 threshold, on any run) can't be the default. On 24 labels, an answer that hesitates is the only warning we get before it flips.
+4. Among the rest, the cheaper per 1,000 judgments wins, then the wider smallest margin from 0.5, then the smaller spread across runs.
+5. Before becoming the default, a judge is pinned to the host that answered the confirm runs.
+
+Applied to the confirm run of 2026-11-30, this gives `liquid/d1.2-ultra`. The choice is provisional until #28's harder labels rerun the confirm.
