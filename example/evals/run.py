@@ -32,7 +32,7 @@ from app.agent import StoreAgent
 from app.llm import ChatClient
 from app.store import load_store as load_app_store
 from evals.baseline import BaselineAgent
-from evals.grounding import Grounding
+from evals.grounding import Grounding, SelfJudgeError
 from evals.schema import AgentResult, Case, CaseInput, load_cases, load_store
 from evals.scorer import CaseScore, score
 from evals.stats import rate, wilson
@@ -178,9 +178,16 @@ def main(argv: list[str] | None = None) -> None:
     if args.runs < 1:
         parser.error("--runs must be at least 1")
 
-    grounding = (
-        Grounding.from_env(args.judge, allow_self=args.allow_self_judge) if args.judge else None
-    )
+    try:
+        grounding = (
+            Grounding.from_env(args.judge, allow_self=args.allow_self_judge) if args.judge else None
+        )
+    except SelfJudgeError as error:
+        # A setup mistake, not a crash: say what to change, and spend nothing.
+        parser.error(
+            f"{error}. The judge checks the agent's replies; the agent's own model "
+            "comes from LLM_MODEL. Use the default judge, liquid/d1.2-ultra."
+        )
     cases = load_cases(args.split)
     agent = build_agent(args.agent)
     all_runs, tokens = asyncio.run(

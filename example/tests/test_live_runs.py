@@ -193,3 +193,15 @@ def test_compare_warns_when_runs_were_judged_differently() -> None:
     assert same
     assert "judged differently (None vs liquid/d1.2-ultra)" in text
     assert "run differently (1 vs 3)" in text
+
+
+def test_a_self_judge_is_a_clear_usage_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("LLM_MODEL", "z-ai/glm-5.2")
+    with pytest.raises(SystemExit) as stopped:
+        main(["--agent", "live", "--judge", "glm"])
+    assert stopped.value.code == 2  # a usage error, not a traceback
+    err = capsys.readouterr().err
+    assert "the agent's own model comes from LLM_MODEL" in err
+    assert "liquid/d1.2-ultra" in err
