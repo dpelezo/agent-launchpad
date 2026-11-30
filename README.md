@@ -1,5 +1,7 @@
 # agent-launchpad
 
+[![ci](https://github.com/dpelezo/agent-launchpad/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dpelezo/agent-launchpad/actions/workflows/ci.yml) [![security](https://github.com/dpelezo/agent-launchpad/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/dpelezo/agent-launchpad/actions/workflows/security.yml)
+
 **Confidence you can measure.** agent-launchpad takes an agent idea to a live demo with a real accuracy number, in a day, on free tiers.
 
 One command will give you a working agent, a chat console, an eval set with held-out cases, CI, a daily spending cap and a deploy guide. For each decision your agent makes (which model, which router, which guard), it gives you a researched shortlist and a way to compare them on your own cases, so you choose from your own numbers.
