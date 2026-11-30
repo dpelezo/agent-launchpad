@@ -23,7 +23,7 @@ uv run python -m app.mcp_server            # the same read-only tools over MCP (
 
 ## The eval
 
-24 cases in [`evals/cases/`](evals/cases/): 8 for tuning, 16 held out and never tuned against. A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
+28 cases in [`evals/cases/`](evals/cases/): 12 for tuning, 16 held out and never tuned against. A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
 
 ```bash
 uv run python -m evals.run --split heldout                # free: the baseline needs no model
