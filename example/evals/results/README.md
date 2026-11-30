@@ -26,5 +26,5 @@ One miss was a bug in the baseline, not a weakness, and was fixed before recordi
 
 ## Not measured yet
 
-- **Unsupported claims:** the judge (`evals/judge.py`) catches replies that add plausible but false details. It is trusted only after it agrees with all 16 hand labels in `judge_labels.jsonl`; that check needs the model client from #3.
+- **Unsupported claims:** the judge (`evals/judge.py`) catches replies that add plausible but false details. It is trusted only after it agrees with all 24 hand labels in `judge_labels.jsonl`; that check needs the model client from #3.
 - **Live agent:** arrives with #3, run on demand with a token budget.

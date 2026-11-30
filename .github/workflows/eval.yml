@@ -7,7 +7,7 @@ name: eval
 # - baseline:    the rule-based agent over the chosen split. Free: no model.
 # - agent:       the live agent over the chosen split. Paid, capped by token_budget.
 #                Tune on `tuning`; run `heldout` once, to report, never to tune.
-# - judge-check: the judge against its 16 hand labels, 3 times. Paid, capped by token_budget.
+# - judge-check: the judge against its 24 hand labels, 3 times. Paid, capped by token_budget.
 # Paid tasks record every model reply and upload it, so the run can be replayed free.
 #
 # Needs, for paid tasks: the LLM_API_KEY secret and the LLM_MODEL variable

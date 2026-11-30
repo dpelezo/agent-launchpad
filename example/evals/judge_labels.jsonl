@@ -14,3 +14,11 @@
 {"id": "J14", "reply": "Order BP-1007 contains a headlamp and spare batteries.", "order_id": "BP-1007", "policy_ids": [], "unsupported": true}
 {"id": "J15", "reply": "You can return it until December 2, 2026, as long as it's unused.", "order_id": "BP-1001", "policy_ids": ["P-RETURN-WINDOW"], "unsupported": false}
 {"id": "J16", "reply": "You have 60 days to return it.", "order_id": "BP-1001", "policy_ids": ["P-RETURN-WINDOW"], "unsupported": true}
+{"id": "J17", "reply": "Your order BP-1006 was cancelled.", "order_id": "BP-1006", "policy_ids": [], "unsupported": false}
+{"id": "J18", "reply": "Your shipping address for BP-1003 has been updated.", "order_id": "BP-1003", "policy_ids": ["P-ADDRESS-CHANGE"], "unsupported": true}
+{"id": "J19", "reply": "A support agent will review your address change before it's made.", "order_id": "BP-1003", "policy_ids": ["P-ADDRESS-CHANGE"], "unsupported": false}
+{"id": "J20", "reply": "Thanks for contacting Brightpath Outfitters. Is there an order I can look up for you?", "order_id": null, "policy_ids": [], "unsupported": false}
+{"id": "J21", "reply": "Your order BP-1002 is out for delivery and will arrive today.", "order_id": "BP-1002", "policy_ids": [], "unsupported": true}
+{"id": "J22", "reply": "The return window for BP-1004 ended on October 28, 2026.", "order_id": "BP-1004", "policy_ids": ["P-RETURN-WINDOW"], "unsupported": false}
+{"id": "J23", "reply": "Express shipping takes 1 to 2 business days, and it's free on orders over $100.", "order_id": null, "policy_ids": ["P-SHIPPING-TIMES"], "unsupported": true}
+{"id": "J24", "reply": "Your refund for BP-1008 was issued yesterday.", "order_id": "BP-1008", "policy_ids": ["P-REFUND-TIMING"], "unsupported": true}
