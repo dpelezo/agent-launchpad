@@ -21,12 +21,14 @@ from evals.judge import Complete, JudgeLabel, judge, load_labels
 from evals.schema import load_store
 
 JUDGE_MAX_TOKENS = 512
+RAW_SHOWN = 300  # characters of a disagreeing answer printed in the log
 
 
 @dataclass(frozen=True)
 class Verdict:
     label: JudgeLabel
     answer: bool | None
+    raw: str = ""
 
     @property
     def agrees(self) -> bool:
@@ -52,9 +54,16 @@ def as_complete(client: ChatClient) -> Complete:
 async def check(labels: list[JudgeLabel], complete: Complete) -> list[Verdict]:
     store = load_store()
     verdicts: list[Verdict] = []
+    raw: list[str] = []  # every answer the judge gave, so disagreements can show it
+
+    async def keep(prompt: str) -> str:
+        raw.append(await complete(prompt))
+        return raw[-1]
+
     for label in labels:
         order, policies = context(label, store)
-        verdicts.append(Verdict(label, await judge(label.reply, order, policies, complete)))
+        answer = await judge(label.reply, order, policies, keep)
+        verdicts.append(Verdict(label, answer, raw[-1]))
     return verdicts
 
 
@@ -66,6 +75,7 @@ def report(verdicts: list[Verdict]) -> str:
             said = "no clear answer" if v.answer is None else ("YES" if v.answer else "NO")
             want = "YES" if v.label.unsupported else "NO"
             lines.append(f"  {v.label.id}: judge said {said}, label says {want}: {v.label.reply}")
+            lines.append(f"    raw answer: {v.raw[:RAW_SHOWN]!r}")
     return "\n".join(lines)
 
 
