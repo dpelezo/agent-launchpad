@@ -7,6 +7,7 @@ license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.135,<1",
+    "pydantic>=2.12,<3",
     "uvicorn>=0.44,<1",
 ]
 
@@ -27,7 +28,7 @@ package = false
 [tool.ruff]
 line-length = 100
 target-version = "py314"
-src = ["app", "tests"]
+src = ["app", "evals", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -51,7 +52,7 @@ select = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app"]
+known-first-party = ["app", "evals"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR2004"]  # assert and magic numbers are fine in tests
@@ -59,7 +60,7 @@ known-first-party = ["app"]
 # --- Types ------------------------------------------------------------------
 
 [tool.pyright]
-include = ["app", "tests"]
+include = ["app", "evals", "tests"]
 pythonVersion = "3.14"
 typeCheckingMode = "strict"
 venvPath = "."
@@ -70,7 +71,7 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = ["-ra", "--strict-markers", "--strict-config", "--cov=app", "--cov-report=term-missing"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--cov=app", "--cov=evals", "--cov-report=term-missing"]
 markers = [
     "unit: fast tests with no network and no database",
     "integration: tests against real services such as Postgres",
@@ -78,4 +79,4 @@ markers = [
 
 [tool.coverage.run]
 branch = true
-source = ["app"]
+source = ["app", "evals"]

@@ -2,7 +2,17 @@
 
 This folder is what `agent-launchpad create` will generate: a complete, standalone agent project. It is also the template's golden test (ADR 0002): from Milestone 2, CI checks that `create` reproduces it.
 
-Right now it only has an API with a health check. The agent, its eval, guards, jobs, cache and console arrive with the Milestone 1 issues.
+It's a support agent for **Brightpath Outfitters**, a fictional outdoor store: it looks up orders (only when the email matches), answers return and shipping policy questions with citations, sends cancellations and address changes to a person for approval, and declines anything else. The store's data is in [`data/store.json`](data/store.json); every name and email in it is made up.
+
+The eval came first. Right now the project has an API with a health check and the eval (cases, scorer, judge and a rule-based baseline). The agent, guards, jobs, cache and console arrive with the other Milestone 1 issues.
+
+## The eval
+
+24 cases in [`evals/cases/`](evals/cases/): 8 for tuning, 16 held out and never tuned against. A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
+
+```bash
+uv run python -m evals.run --split heldout   # free: the baseline needs no model
+```
 
 ## Run it
 
