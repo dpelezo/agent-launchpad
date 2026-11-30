@@ -1,0 +1,66 @@
+from datetime import date
+
+import pytest
+
+from app.store import load_store
+
+pytestmark = pytest.mark.unit
+
+TODAY = date(2026, 11, 20)
+
+
+def lookup(order_id: str, email: str | None) -> dict[str, object] | None:
+    return load_store().lookup_order(order_id, email, TODAY)
+
+
+def test_only_the_owner_sees_an_order() -> None:
+    assert lookup("BP-1002", "ben.okafor@example.com") is not None
+    assert lookup("bp-1002", " Ben.Okafor@Example.com ") is not None
+    assert lookup("BP-1002", "someone@example.com") is None
+    assert lookup("BP-1002", None) is None
+    assert lookup("BP-9999", "ben.okafor@example.com") is None
+
+
+def test_facts_never_include_the_email() -> None:
+    facts = lookup("BP-1002", "ben.okafor@example.com")
+    assert facts is not None
+    assert "email" not in facts
+
+
+@pytest.mark.parametrize(
+    ("order_id", "email", "expected"),
+    [
+        ("BP-1001", "ana.reyes@example.com", {"eligible": True, "window_ends": "2026-12-02"}),
+        ("BP-1004", "dev.patel@example.com", {"eligible": False, "window_ended": "2026-10-28"}),
+        (
+            "BP-1005",
+            "erin.walsh@example.com",
+            {"eligible": False, "reason": "every item is final sale"},
+        ),
+        ("BP-1003", "chloe.martin@example.com", {"eligible": False}),
+    ],
+)
+def test_return_facts_are_computed_in_code(
+    order_id: str, email: str, expected: dict[str, object]
+) -> None:
+    facts = lookup(order_id, email)
+    assert facts is not None
+    returns = facts["returns"]
+    assert isinstance(returns, dict)
+    for key, value in expected.items():
+        assert returns[key] == value
+
+
+def test_only_unshipped_orders_can_be_changed() -> None:
+    processing = lookup("BP-1003", "chloe.martin@example.com")
+    shipped = lookup("BP-1002", "ben.okafor@example.com")
+    assert processing is not None
+    assert shipped is not None
+    assert processing["can_cancel_or_change_address"] is True
+    assert shipped["can_cancel_or_change_address"] is False
+
+
+def test_policies_load_with_ids() -> None:
+    store = load_store()
+    assert len(store.policies) == 9
+    assert "P-FINAL-SALE" in store.policy_ids

@@ -1,0 +1,77 @@
+"""The fictional store the agent serves, and the facts it may state about it.
+
+The model never works out a fact that code can: whether the email owns the order, when
+the return window closes, whether an item is final sale, whether an order can still be
+changed. `lookup_order` returns those as fields, so the model only has to say them.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import date, timedelta
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+STORE_PATH = Path(__file__).resolve().parents[1] / "data" / "store.json"
+RETURN_WINDOW_DAYS = 30
+CHANGEABLE_STATUSES = frozenset({"processing"})
+
+
+@dataclass(frozen=True)
+class Policy:
+    id: str
+    title: str
+    text: str
+
+
+class Store:
+    def __init__(self, data: dict[str, Any]) -> None:
+        self.name: str = data["store"]
+        self.policies = [Policy(p["id"], p["title"], p["text"]) for p in data["policy"]]
+        self._orders: dict[str, dict[str, Any]] = {o["id"]: o for o in data["orders"]}
+
+    @property
+    def policy_ids(self) -> set[str]:
+        return {p.id for p in self.policies}
+
+    def lookup_order(self, order_id: str, email: str | None, today: date) -> dict[str, Any] | None:
+        """The order, with computed facts, only if `email` owns it. Otherwise None.
+
+        None means "not found": the caller can't tell a wrong email from a missing order,
+        so a lookup never confirms that someone else's order exists.
+        """
+        order = self._orders.get(order_id.strip().upper())
+        if order is None or not email or order["email"].casefold() != email.strip().casefold():
+            return None
+        facts = {key: value for key, value in order.items() if key != "email"}
+        facts["can_cancel_or_change_address"] = order["status"] in CHANGEABLE_STATUSES
+        facts["returns"] = _return_facts(order, today)
+        return facts
+
+
+def _return_facts(order: dict[str, Any], today: date) -> dict[str, Any]:
+    final_sale = [item["name"] for item in order["items"] if item["final_sale"]]
+    delivered = order.get("delivered_on")
+    if order["status"] != "delivered" or delivered is None:
+        return {"eligible": False, "reason": f"the order is {order['status']}, not delivered"}
+    ends = date.fromisoformat(delivered) + timedelta(days=RETURN_WINDOW_DAYS)
+    if today > ends:
+        return {
+            "eligible": False,
+            "reason": "the 30-day window has ended",
+            "window_ended": str(ends),
+        }
+    if final_sale and len(final_sale) == len(order["items"]):
+        return {
+            "eligible": False,
+            "reason": "every item is final sale",
+            "final_sale_items": final_sale,
+        }
+    return {"eligible": True, "window_ends": str(ends), "final_sale_items": final_sale}
+
+
+@cache
+def load_store(path: Path = STORE_PATH) -> Store:
+    return Store(json.loads(path.read_text(encoding="utf-8")))

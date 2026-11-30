@@ -5,8 +5,10 @@ name: eval
 #
 # Tasks:
 # - baseline:    the rule-based agent over the chosen split. Free: no model.
+# - agent:       the live agent over the chosen split. Paid, capped by token_budget.
+#                Tune on `tuning`; run `heldout` once, to report, never to tune.
 # - judge-check: the judge against its 16 hand labels. Paid, capped by token_budget.
-#                Every reply is recorded and uploaded, so the run can be replayed free.
+# Paid tasks record every model reply and upload it, so the run can be replayed free.
 #
 # Needs, for paid tasks: the LLM_API_KEY secret and the LLM_MODEL variable
 # (Settings > Secrets and variables > Actions).
@@ -17,10 +19,10 @@ on:
       task:
         description: What to run
         type: choice
-        options: [baseline, judge-check]
+        options: [baseline, agent, judge-check]
         default: baseline
       split:
-        description: Which cases (baseline only)
+        description: Which cases (baseline and agent)
         type: choice
         options: [heldout, tuning, all]
         default: heldout
@@ -64,6 +66,21 @@ jobs:
           mkdir -p .eval-runs
           uv run python -m evals.run --agent baseline --split "$SPLIT" \
             --out ".eval-runs/baseline-$SPLIT.json" | tee .eval-runs/summary.txt
+
+      - name: Agent (paid)
+        if: inputs.task == 'agent'
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_RECORDING: record
+          LLM_RECORDING_PATH: .eval-runs/agent.jsonl
+        run: |
+          test -n "$LLM_API_KEY" || { echo "The LLM_API_KEY secret is missing."; exit 1; }
+          test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }
+          mkdir -p .eval-runs
+          set -o pipefail
+          uv run python -m evals.run --agent live --split "$SPLIT" \
+            --out ".eval-runs/agent-$SPLIT.json" | tee .eval-runs/summary.txt
 
       - name: Judge check (paid)
         if: inputs.task == 'judge-check'
