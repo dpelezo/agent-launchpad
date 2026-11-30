@@ -1,0 +1,57 @@
+name: eval
+
+# On demand only: never on push or pull requests, so pushing code never spends model
+# credit. Today it runs the rule-based baseline, which costs nothing. The live agent
+# and its token budget join with #3.
+
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: Which cases to run
+        type: choice
+        options: [heldout, tuning, all]
+        default: heldout
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: eval (${{ inputs.split }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: example
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: example/uv.lock
+      - name: Install
+        run: uv sync --locked --no-dev
+      - name: Run the eval
+        env:
+          SPLIT: ${{ inputs.split }}
+        run: |
+          uv run python -m evals.run --agent baseline --split "$SPLIT" \
+            --out ".eval-runs/baseline-$SPLIT.json" | tee ".eval-runs-summary.txt"
+          {
+            echo '```'
+            cat .eval-runs-summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the per-case results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-${{ inputs.split }}
+          path: example/.eval-runs/
+          retention-days: 30

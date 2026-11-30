@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local eval runs (results are recorded by hand in evals/results/README.md)
+.eval-runs/
+.eval-runs-summary.txt

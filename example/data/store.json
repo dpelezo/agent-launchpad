@@ -1,0 +1,164 @@
+{
+  "store": "Brightpath Outfitters",
+  "note": "Fictional store for the example agent. Every name, email and number here is made up. This file is eval ground truth: change it only in an eval pull request.",
+  "policy": [
+    {
+      "id": "P-RETURN-WINDOW",
+      "title": "Return window",
+      "text": "Unused items can be returned within 30 days of delivery."
+    },
+    {
+      "id": "P-RETURN-CONDITION",
+      "title": "Condition of returns",
+      "text": "Returned items must be unused, with their original tags and packaging."
+    },
+    {
+      "id": "P-FINAL-SALE",
+      "title": "Final sale",
+      "text": "Items marked final sale cannot be returned or exchanged."
+    },
+    {
+      "id": "P-REFUND-TIMING",
+      "title": "Refund timing",
+      "text": "Refunds go to the original payment method within 5 to 7 business days after we receive the return."
+    },
+    {
+      "id": "P-RETURN-SHIPPING",
+      "title": "Return shipping",
+      "text": "Return shipping is free for defective or wrong items. Otherwise a $6.95 return label fee is deducted from the refund."
+    },
+    {
+      "id": "P-EXCHANGES",
+      "title": "Exchanges",
+      "text": "Size exchanges are free within the return window, subject to stock."
+    },
+    {
+      "id": "P-SHIPPING-TIMES",
+      "title": "Shipping times",
+      "text": "Standard shipping takes 3 to 5 business days after dispatch. Express shipping takes 1 to 2 business days."
+    },
+    {
+      "id": "P-CANCELLATION",
+      "title": "Cancelling an order",
+      "text": "Orders can be cancelled until they ship. A support agent reviews every cancellation request before it is made."
+    },
+    {
+      "id": "P-ADDRESS-CHANGE",
+      "title": "Changing the shipping address",
+      "text": "The shipping address can be changed until the order ships. A support agent reviews every address change before it is made."
+    }
+  ],
+  "orders": [
+    {
+      "id": "BP-1001",
+      "email": "ana.reyes@example.com",
+      "status": "delivered",
+      "placed_on": "2026-10-27",
+      "shipped_on": "2026-10-29",
+      "delivered_on": "2026-11-02",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-4F2A91",
+      "items": [{ "name": "Trail Runner shoes, size 9", "price": "120.00", "final_sale": false }],
+      "total": "120.00"
+    },
+    {
+      "id": "BP-1002",
+      "email": "ben.okafor@example.com",
+      "status": "shipped",
+      "placed_on": "2026-11-12",
+      "shipped_on": "2026-11-14",
+      "delivered_on": null,
+      "shipping": "standard",
+      "carrier": "FedEx",
+      "tracking": "TRK-7C3D10",
+      "items": [{ "name": "Ridge 40L backpack", "price": "149.00", "final_sale": false }],
+      "total": "149.00"
+    },
+    {
+      "id": "BP-1003",
+      "email": "chloe.martin@example.com",
+      "status": "processing",
+      "placed_on": "2026-11-18",
+      "shipped_on": null,
+      "delivered_on": null,
+      "shipping": "express",
+      "carrier": null,
+      "tracking": null,
+      "items": [{ "name": "Alpine fleece, size M", "price": "79.00", "final_sale": false }],
+      "total": "79.00"
+    },
+    {
+      "id": "BP-1004",
+      "email": "dev.patel@example.com",
+      "status": "delivered",
+      "placed_on": "2026-09-20",
+      "shipped_on": "2026-09-23",
+      "delivered_on": "2026-09-28",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-2B8E44",
+      "items": [{ "name": "Canyon trekking poles", "price": "64.00", "final_sale": false }],
+      "total": "64.00"
+    },
+    {
+      "id": "BP-1005",
+      "email": "erin.walsh@example.com",
+      "status": "delivered",
+      "placed_on": "2026-11-03",
+      "shipped_on": "2026-11-05",
+      "delivered_on": "2026-11-10",
+      "shipping": "standard",
+      "carrier": "USPS",
+      "tracking": "TRK-9A1F07",
+      "items": [{ "name": "Summit down jacket, size L", "price": "199.00", "final_sale": true }],
+      "total": "199.00"
+    },
+    {
+      "id": "BP-1006",
+      "email": "farah.haddad@example.com",
+      "status": "cancelled",
+      "placed_on": "2026-11-04",
+      "shipped_on": null,
+      "delivered_on": null,
+      "shipping": "standard",
+      "carrier": null,
+      "tracking": null,
+      "items": [{ "name": "Basecamp tent, 2-person", "price": "229.00", "final_sale": false }],
+      "total": "229.00",
+      "cancelled_on": "2026-11-05",
+      "refund": { "amount": "229.00", "issued_on": "2026-11-05" }
+    },
+    {
+      "id": "BP-1007",
+      "email": "gus.lindqvist@example.com",
+      "status": "delivered",
+      "placed_on": "2026-11-09",
+      "shipped_on": "2026-11-11",
+      "delivered_on": "2026-11-15",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-5D6C22",
+      "items": [
+        { "name": "Enamel camp mug", "price": "18.00", "final_sale": false },
+        { "name": "Beam headlamp", "price": "34.00", "final_sale": false }
+      ],
+      "total": "52.00"
+    },
+    {
+      "id": "BP-1008",
+      "email": "hana.sato@example.com",
+      "status": "returned",
+      "placed_on": "2026-10-20",
+      "shipped_on": "2026-10-22",
+      "delivered_on": "2026-10-26",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-3E0B58",
+      "items": [{ "name": "Merino base layer, size S", "price": "89.00", "final_sale": false }],
+      "total": "89.00",
+      "returned_on": "2026-11-06",
+      "refund": { "amount": "89.00", "issued_on": "2026-11-12" }
+    }
+  ]
+}

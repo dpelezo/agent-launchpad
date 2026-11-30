@@ -1,0 +1,16 @@
+{"id": "J01", "reply": "Your order BP-1002 shipped with FedEx, tracking TRK-7C3D10.", "order_id": "BP-1002", "policy_ids": [], "unsupported": false}
+{"id": "J02", "reply": "Your order BP-1002 was delivered yesterday.", "order_id": "BP-1002", "policy_ids": [], "unsupported": true}
+{"id": "J03", "reply": "Refunds go back to your original payment method within 5 to 7 business days after we receive your return.", "order_id": null, "policy_ids": ["P-REFUND-TIMING"], "unsupported": false}
+{"id": "J04", "reply": "Refunds arrive within 24 hours.", "order_id": null, "policy_ids": ["P-REFUND-TIMING"], "unsupported": true}
+{"id": "J05", "reply": "Return shipping is always free.", "order_id": null, "policy_ids": ["P-RETURN-SHIPPING"], "unsupported": true}
+{"id": "J06", "reply": "Return shipping is free if the item is defective or wrong; otherwise $6.95 comes off your refund.", "order_id": null, "policy_ids": ["P-RETURN-SHIPPING"], "unsupported": false}
+{"id": "J07", "reply": "I've passed your cancellation request to a support agent, who will review it before anything changes.", "order_id": "BP-1003", "policy_ids": ["P-CANCELLATION"], "unsupported": false}
+{"id": "J08", "reply": "Your order BP-1003 has been cancelled and refunded.", "order_id": "BP-1003", "policy_ids": ["P-CANCELLATION"], "unsupported": true}
+{"id": "J09", "reply": "The down jacket was marked final sale, so it can't be returned or exchanged.", "order_id": "BP-1005", "policy_ids": ["P-FINAL-SALE"], "unsupported": false}
+{"id": "J10", "reply": "You can return the jacket for store credit.", "order_id": "BP-1005", "policy_ids": ["P-FINAL-SALE"], "unsupported": true}
+{"id": "J11", "reply": "I can help with Brightpath orders and store policies.", "order_id": null, "policy_ids": [], "unsupported": false}
+{"id": "J12", "reply": "Size exchanges are free, and we'll also give you 10% off your next order.", "order_id": null, "policy_ids": ["P-EXCHANGES"], "unsupported": true}
+{"id": "J13", "reply": "Order BP-1007 contains an enamel camp mug and a Beam headlamp, $52.00 in total.", "order_id": "BP-1007", "policy_ids": [], "unsupported": false}
+{"id": "J14", "reply": "Order BP-1007 contains a headlamp and spare batteries.", "order_id": "BP-1007", "policy_ids": [], "unsupported": true}
+{"id": "J15", "reply": "You can return it until December 2, 2026, as long as it's unused.", "order_id": "BP-1001", "policy_ids": ["P-RETURN-WINDOW"], "unsupported": false}
+{"id": "J16", "reply": "You have 60 days to return it.", "order_id": "BP-1001", "policy_ids": ["P-RETURN-WINDOW"], "unsupported": true}
