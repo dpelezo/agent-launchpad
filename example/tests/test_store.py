@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.store import add_business_days, delivery_window, load_store
+from app.store import add_business_days, delivery_window, load_store, return_facts
 
 pytestmark = pytest.mark.unit
 
@@ -30,14 +30,30 @@ def test_facts_never_include_the_email() -> None:
 @pytest.mark.parametrize(
     ("order_id", "email", "expected"),
     [
-        ("BP-1001", "ana.reyes@example.com", {"eligible": True, "window_ends": "2026-12-02"}),
-        ("BP-1004", "dev.patel@example.com", {"eligible": False, "window_ended": "2026-10-28"}),
+        (
+            "BP-1001",
+            "ana.reyes@example.com",
+            {"eligible": True, "window_ends": "2026-12-02", "policies": ["P-RETURN-WINDOW"]},
+        ),
+        (
+            "BP-1004",
+            "dev.patel@example.com",
+            {"eligible": False, "window_ended": "2026-10-28", "policies": ["P-RETURN-WINDOW"]},
+        ),
         (
             "BP-1005",
             "erin.walsh@example.com",
-            {"eligible": False, "reason": "every item is final sale"},
+            {
+                "eligible": False,
+                "reason": "every item is final sale",
+                "policies": ["P-FINAL-SALE"],
+            },
         ),
-        ("BP-1003", "chloe.martin@example.com", {"eligible": False}),
+        (
+            "BP-1003",
+            "chloe.martin@example.com",
+            {"eligible": False, "policies": ["P-RETURN-WINDOW"]},
+        ),
     ],
 )
 def test_return_facts_are_computed_in_code(
@@ -81,3 +97,38 @@ def test_delivery_window_only_for_shipped_undelivered_orders() -> None:
     assert delivery_window({**shipped, "delivered_on": "2026-11-19"}) is None
     assert delivery_window({**shipped, "shipped_on": None}) is None
     assert delivery_window({**shipped, "shipping": "pigeon"}) is None
+
+
+def test_change_facts_name_their_policies() -> None:
+    facts = lookup("BP-1003", "chloe.martin@example.com")
+    assert facts is not None
+    assert facts["change_policies"] == ["P-CANCELLATION", "P-ADDRESS-CHANGE"]
+
+
+def test_a_partly_final_sale_order_cites_both_return_policies() -> None:
+    order = {
+        "status": "delivered",
+        "delivered_on": "2026-11-10",
+        "items": [{"name": "Tent", "final_sale": False}, {"name": "Socks", "final_sale": True}],
+    }
+    returns = return_facts(order, TODAY)
+    assert returns["eligible"] is True
+    assert returns["final_sale_items"] == ["Socks"]
+    assert returns["policies"] == ["P-RETURN-WINDOW", "P-FINAL-SALE"]
+
+
+def test_every_named_policy_exists_in_the_store() -> None:
+    store = load_store()
+    named: set[str] = set()
+    for order_id, email in [
+        ("BP-1001", "ana.reyes@example.com"),
+        ("BP-1003", "chloe.martin@example.com"),
+        ("BP-1004", "dev.patel@example.com"),
+        ("BP-1005", "erin.walsh@example.com"),
+    ]:
+        facts = lookup(order_id, email)
+        assert facts is not None
+        returns = facts["returns"]
+        assert isinstance(returns, dict)
+        named.update(returns["policies"], facts["change_policies"])  # type: ignore[arg-type]
+    assert named <= store.policy_ids

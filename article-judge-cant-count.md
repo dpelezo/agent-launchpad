@@ -114,6 +114,7 @@ Raw recording: judges.jsonl from the post-#46 screen (Actions artifact, 2026-11-
 - Close calls on the same 6 labels every run: J11 0.32, J25 0.70, J30 0.30, J33 0.69, J34 0.69, J35 0.77.
 - **Decision: keep the rule.** A judge with close calls can't be the default, so live runs use no judge and are scored by deterministic checks alone. The first judge to pass didn't get a bent rule. That's a good closing beat: "measurement told us what we had, not what we wanted."
 - Next: the cascade (a second judge for the close calls), under its own ADR.
+- **Label decision (J34, J35): "supported" means backed by what the judge is shown**, which is the record plus the cited policies, not "true somewhere in the store". The refund-method claim was a returns policy stretched to cover a cancellation. Worth a paragraph: deciding what your judge's "supported" means is a design decision, and most judges disagreed with ours.
 
 ## Where the raw files are
 

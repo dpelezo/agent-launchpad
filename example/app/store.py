@@ -19,6 +19,10 @@ RETURN_WINDOW_DAYS = 30
 # Business days after dispatch, from P-SHIPPING-TIMES.
 DELIVERY_DAYS = {"standard": (3, 5), "express": (1, 2)}
 SATURDAY = 5  # date.weekday(): Monday is 0
+# The policies each computed fact comes from, so the agent can cite them instead of guessing.
+RETURN_WINDOW_POLICY = "P-RETURN-WINDOW"
+FINAL_SALE_POLICY = "P-FINAL-SALE"
+CHANGE_POLICIES = ["P-CANCELLATION", "P-ADDRESS-CHANGE"]
 CHANGEABLE_STATUSES = frozenset({"processing"})
 
 
@@ -50,6 +54,7 @@ class Store:
             return None
         facts = {key: value for key, value in order.items() if key != "email"}
         facts["can_cancel_or_change_address"] = order["status"] in CHANGEABLE_STATUSES
+        facts["change_policies"] = list(CHANGE_POLICIES)
         facts["returns"] = return_facts(order, today)
         return facts
 
@@ -58,21 +63,33 @@ def return_facts(order: dict[str, Any], today: date) -> dict[str, Any]:
     final_sale = [item["name"] for item in order["items"] if item["final_sale"]]
     delivered = order.get("delivered_on")
     if order["status"] != "delivered" or delivered is None:
-        return {"eligible": False, "reason": f"the order is {order['status']}, not delivered"}
+        return {
+            "eligible": False,
+            "reason": f"the order is {order['status']}, not delivered",
+            "policies": [RETURN_WINDOW_POLICY],
+        }
     ends = date.fromisoformat(delivered) + timedelta(days=RETURN_WINDOW_DAYS)
     if today > ends:
         return {
             "eligible": False,
             "reason": "the 30-day window has ended",
             "window_ended": str(ends),
+            "policies": [RETURN_WINDOW_POLICY],
         }
     if final_sale and len(final_sale) == len(order["items"]):
         return {
             "eligible": False,
             "reason": "every item is final sale",
             "final_sale_items": final_sale,
+            "policies": [FINAL_SALE_POLICY],
         }
-    return {"eligible": True, "window_ends": str(ends), "final_sale_items": final_sale}
+    policies = [RETURN_WINDOW_POLICY] + ([FINAL_SALE_POLICY] if final_sale else [])
+    return {
+        "eligible": True,
+        "window_ends": str(ends),
+        "final_sale_items": final_sale,
+        "policies": policies,
+    }
 
 
 def add_business_days(start: date, days: int) -> date:
