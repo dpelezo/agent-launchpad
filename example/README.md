@@ -28,7 +28,7 @@ uv run python -m app.mcp_server            # the same read-only tools over MCP (
 ```bash
 uv run python -m evals.run --split heldout                # free: the baseline needs no model
 uv run python -m evals.run --agent live --split tuning   # paid: the real agent
-uv run python -m evals.judge_check                       # paid: the judge against its 24 hand labels
+uv run python -m evals.judge_check                       # paid: the judge against its 36 hand labels
 ```
 
 Paid runs normally happen on GitHub, started by hand: **Actions → eval → Run workflow**, with a token budget. Each one records every model reply, so it can be replayed later for free.
