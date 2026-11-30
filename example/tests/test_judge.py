@@ -8,7 +8,18 @@ pytestmark = pytest.mark.unit
 
 @pytest.mark.parametrize(
     ("answer", "expected"),
-    [("YES", True), ("no", False), (" Yes. ", True), ("NO.", False), ("maybe", None), ("", None)],
+    [
+        ("YES", True),
+        ("no", False),
+        (" Yes. ", True),
+        ("NO.", False),
+        ("maybe", None),
+        ("", None),
+        ("The date is right.\n\nNO", False),
+        ("Checked every claim.\n**YES**", True),
+        ("NO, but maybe YES", None),
+        ("YES\nthough I am unsure", None),
+    ],
 )
 def test_parse_accepts_only_yes_or_no(answer: str, expected: bool | None) -> None:
     assert parse(answer) is expected
@@ -22,6 +33,7 @@ def test_prompt_holds_the_reply_the_record_and_the_policy() -> None:
     assert "Your order shipped." in prompt
     assert order["tracking"] in prompt
     assert policy[0]["text"] in prompt
+    assert "TODAY: 2026-11-20" in prompt
     assert prompt.rstrip().endswith("Answer:")
 
 

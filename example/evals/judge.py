@@ -33,6 +33,9 @@ QUESTION = (
 )
 
 
+JUDGE_TODAY = "2026-11-20"
+
+
 class JudgeLabel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -41,20 +44,32 @@ class JudgeLabel(BaseModel):
     order_id: str | None = None
     policy_ids: list[str] = []
     unsupported: bool
+    # The day the reply is written, as in the eval cases, so relative dates can be checked.
+    today: str = JUDGE_TODAY
 
 
-def build_prompt(reply: str, order: dict[str, Any] | None, policies: list[dict[str, str]]) -> str:
+def build_prompt(
+    reply: str,
+    order: dict[str, Any] | None,
+    policies: list[dict[str, str]],
+    today: str = JUDGE_TODAY,
+) -> str:
     record = json.dumps(order, indent=2, sort_keys=True) if order else "(none)"
     policy = "\n".join(f"- {p['id']}: {p['text']}" for p in policies) or "(none)"
     return (
-        f"{QUESTION}\n\nORDER RECORD:\n{record}\n\nPOLICY TEXT:\n{policy}\n\n"
+        f"{QUESTION}\n\nTODAY: {today}\n\nORDER RECORD:\n{record}\n\nPOLICY TEXT:\n{policy}\n\n"
         f"REPLY:\n{reply}\n\nAnswer:"
     )
 
 
 def parse(answer: str) -> bool | None:
-    """True means unsupported. None means the judge didn't answer YES or NO."""
-    word = answer.strip().strip(".").upper()
+    """True means unsupported. None means the judge didn't answer YES or NO.
+
+    The answer is the reply's last non-empty line, which must be exactly YES or NO.
+    Models sometimes explain first; anything less clear than that last line is None.
+    """
+    lines = [line for line in answer.strip().splitlines() if line.strip()]
+    word = lines[-1].strip().strip(".*").upper() if lines else ""
     if word == "YES":
         return True
     if word == "NO":
@@ -67,8 +82,9 @@ async def judge(
     order: dict[str, Any] | None,
     policies: list[dict[str, str]],
     complete: Complete,
+    today: str = JUDGE_TODAY,
 ) -> bool | None:
-    return parse(await complete(build_prompt(reply, order, policies)))
+    return parse(await complete(build_prompt(reply, order, policies, today)))
 
 
 def load_labels() -> list[JudgeLabel]:

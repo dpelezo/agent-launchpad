@@ -68,7 +68,7 @@ async def check(labels: list[JudgeLabel], complete: Complete) -> list[Verdict]:
 
     for label in labels:
         order, policies = context(label, store)
-        answer = await judge(label.reply, order, policies, keep)
+        answer = await judge(label.reply, order, policies, keep, label.today)
         verdicts.append(Verdict(label, answer, raw[-1]))
     return verdicts
 
