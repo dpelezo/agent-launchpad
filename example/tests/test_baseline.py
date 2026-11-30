@@ -83,6 +83,6 @@ def test_runner_reports_and_writes_results(
     out = tmp_path / "run.json"
     main(["--split", "tuning", "--out", str(out)])
     printed = capsys.readouterr().out
-    assert "agent: baseline  split: tuning" in printed
+    assert "agent: baseline  split: tuning  tokens: 0" in printed
     assert "passed 7/8" in printed
     assert out.exists()
