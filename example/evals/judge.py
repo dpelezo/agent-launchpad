@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from app.store import delivery_window, return_facts
 from evals.schema import EVALS_DIR
 
 LABELS_PATH = EVALS_DIR / "judge_labels.jsonl"
@@ -59,16 +61,43 @@ class JudgeLabel(BaseModel):
     today: str = JUDGE_TODAY
 
 
+def computed_dates(order: dict[str, Any] | None, today: str) -> str:
+    """Dates code works out from the record, so the judge compares dates, never counts them.
+
+    No judge model passed labels that needed date arithmetic (J25: business days after
+    dispatch, J29: 30 days after delivery). Code does it exactly; see ADR 0003.
+    """
+    if not order:
+        return "(none)"
+    returns = return_facts(order, date.fromisoformat(today))
+    if returns["eligible"]:
+        lines = [f"- Return window: open until {returns['window_ends']}."]
+    else:
+        lines = [f"- Returns: not eligible, because {returns['reason']}."]
+    window = delivery_window(order)
+    if window:
+        lines.append(
+            f"- Expected delivery: {window[0]} to {window[1]} "
+            f"({order['shipping']} shipping, counted in business days from {order['shipped_on']})."
+        )
+    return "\n".join(lines)
+
+
 def build_state(
     reply: str,
     order: dict[str, Any] | None,
     policies: list[dict[str, str]],
     today: str = JUDGE_TODAY,
 ) -> str:
-    """Everything the judge looks at: the date, the record, the policy text and the reply."""
+    """Everything the judge sees: date, record, facts code computed from it, policy, reply."""
     record = json.dumps(order, indent=2, sort_keys=True) if order else "(none)"
     policy = "\n".join(f"- {p['id']}: {p['text']}" for p in policies) or "(none)"
-    return f"TODAY: {today}\n\nORDER RECORD:\n{record}\n\nPOLICY TEXT:\n{policy}\n\nREPLY:\n{reply}"
+    dates = computed_dates(order, today)
+    return (
+        f"TODAY: {today}\n\nORDER RECORD:\n{record}\n\n"
+        f"COMPUTED FROM THE RECORD (exact):\n{dates}\n\n"
+        f"POLICY TEXT:\n{policy}\n\nREPLY:\n{reply}"
+    )
 
 
 def build_prompt(
