@@ -1,0 +1,82 @@
+"""Check the judge against the hand labels. It is trusted only if it agrees with all of them.
+
+    LLM_MODEL=... LLM_API_KEY=... uv run python -m evals.judge_check
+    LLM_RECORDING=replay LLM_RECORDING_PATH=evals/recordings/judge.jsonl LLM_MODEL=... \\
+        uv run python -m evals.judge_check
+
+Paid when run live; free when replaying a recorded run. Exits 1 on any disagreement,
+so a workflow fails loudly instead of trusting a judge that is wrong.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+from dataclasses import dataclass
+from typing import Any
+
+from app.llm import ChatClient
+from evals.judge import Complete, JudgeLabel, judge, load_labels
+from evals.schema import load_store
+
+JUDGE_MAX_TOKENS = 512
+
+
+@dataclass(frozen=True)
+class Verdict:
+    label: JudgeLabel
+    answer: bool | None
+
+    @property
+    def agrees(self) -> bool:
+        return self.answer is self.label.unsupported
+
+
+def context(label: JudgeLabel, store: dict[str, Any]) -> tuple[dict[str, Any] | None, list[Any]]:
+    orders = {o["id"]: o for o in store["orders"]}
+    policies = {p["id"]: p for p in store["policy"]}
+    order = orders[label.order_id] if label.order_id else None
+    return order, [policies[pid] for pid in label.policy_ids]
+
+
+def as_complete(client: ChatClient) -> Complete:
+    async def complete(prompt: str) -> str:
+        messages = [{"role": "user", "content": prompt}]
+        reply = await client.complete(messages, max_tokens=JUDGE_MAX_TOKENS)
+        return reply.content
+
+    return complete
+
+
+async def check(labels: list[JudgeLabel], complete: Complete) -> list[Verdict]:
+    store = load_store()
+    verdicts: list[Verdict] = []
+    for label in labels:
+        order, policies = context(label, store)
+        verdicts.append(Verdict(label, await judge(label.reply, order, policies, complete)))
+    return verdicts
+
+
+def report(verdicts: list[Verdict]) -> str:
+    agreed = sum(v.agrees for v in verdicts)
+    lines = [f"judge agreed with {agreed}/{len(verdicts)} hand labels"]
+    for v in verdicts:
+        if not v.agrees:
+            said = "no clear answer" if v.answer is None else ("YES" if v.answer else "NO")
+            want = "YES" if v.label.unsupported else "NO"
+            lines.append(f"  {v.label.id}: judge said {said}, label says {want}: {v.label.reply}")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    client = ChatClient.from_env()
+    verdicts = asyncio.run(check(load_labels(), as_complete(client)))
+    print(f"model: {client.model}  recording: {client.recording}")
+    print(report(verdicts))
+    print("usage:", json.dumps(client.usage_report()))
+    return 0 if all(v.agrees for v in verdicts) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

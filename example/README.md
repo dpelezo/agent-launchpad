@@ -12,7 +12,10 @@ The eval came first. Right now the project has an API with a health check and th
 
 ```bash
 uv run python -m evals.run --split heldout   # free: the baseline needs no model
+uv run python -m evals.judge_check           # paid: checks the judge against its 16 hand labels
 ```
+
+Paid runs normally happen on GitHub, started by hand: **Actions → eval → Run workflow**, with a token budget. Each one records every model reply, so it can be replayed later for free.
 
 ## Run it
 

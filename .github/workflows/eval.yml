@@ -1,17 +1,32 @@
 name: eval
 
 # On demand only: never on push or pull requests, so pushing code never spends model
-# credit. Today it runs the rule-based baseline, which costs nothing. The live agent
-# and its token budget join with #3.
+# credit. Start it from Actions > eval > Run workflow.
+#
+# Tasks:
+# - baseline:    the rule-based agent over the chosen split. Free: no model.
+# - judge-check: the judge against its 16 hand labels. Paid, capped by token_budget.
+#                Every reply is recorded and uploaded, so the run can be replayed free.
+#
+# Needs, for paid tasks: the LLM_API_KEY secret and the LLM_MODEL variable
+# (Settings > Secrets and variables > Actions).
 
 on:
   workflow_dispatch:
     inputs:
+      task:
+        description: What to run
+        type: choice
+        options: [baseline, judge-check]
+        default: baseline
       split:
-        description: Which cases to run
+        description: Which cases (baseline only)
         type: choice
         options: [heldout, tuning, all]
         default: heldout
+      token_budget:
+        description: Most tokens a paid task may spend
+        default: "40000"
 
 permissions:
   contents: read
@@ -22,12 +37,16 @@ concurrency:
 
 jobs:
   run:
-    name: eval (${{ inputs.split }})
+    name: eval (${{ inputs.task }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: example
+    env:
+      TASK: ${{ inputs.task }}
+      SPLIT: ${{ inputs.split }}
+      LLM_TOKEN_BUDGET: ${{ inputs.token_budget }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,20 +57,40 @@ jobs:
           cache-dependency-glob: example/uv.lock
       - name: Install
         run: uv sync --locked --no-dev
-      - name: Run the eval
-        env:
-          SPLIT: ${{ inputs.split }}
+
+      - name: Baseline
+        if: inputs.task == 'baseline'
         run: |
+          mkdir -p .eval-runs
           uv run python -m evals.run --agent baseline --split "$SPLIT" \
-            --out ".eval-runs/baseline-$SPLIT.json" | tee ".eval-runs-summary.txt"
-          {
-            echo '```'
-            cat .eval-runs-summary.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Keep the per-case results
+            --out ".eval-runs/baseline-$SPLIT.json" | tee .eval-runs/summary.txt
+
+      - name: Judge check (paid)
+        if: inputs.task == 'judge-check'
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_RECORDING: record
+          LLM_RECORDING_PATH: .eval-runs/judge.jsonl
+        run: |
+          test -n "$LLM_API_KEY" || { echo "The LLM_API_KEY secret is missing."; exit 1; }
+          test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }
+          mkdir -p .eval-runs
+          set -o pipefail
+          uv run python -m evals.judge_check | tee .eval-runs/summary.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f .eval-runs/summary.txt ]; then
+            { echo '```'; cat .eval-runs/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the results and recordings
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: eval-${{ inputs.split }}
+          name: eval-${{ inputs.task }}
           path: example/.eval-runs/
+          if-no-files-found: ignore
           retention-days: 30
