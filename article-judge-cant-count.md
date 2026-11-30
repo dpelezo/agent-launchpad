@@ -116,13 +116,22 @@ Raw recording: judges.jsonl from the post-#46 screen (Actions artifact, 2026-11-
 - Next: the cascade (a second judge for the close calls), under its own ADR.
 - **Label decision (J34, J35): "supported" means backed by what the judge is shown**, which is the record plus the cited policies, not "true somewhere in the store". The refund-method claim was a returns policy stretched to cover a cancellation. Worth a paragraph: deciding what your judge's "supported" means is a design decision, and most judges disagreed with ours.
 
+## Rule 3 paid off: the judged held-out run (2026-11-30)
+
+- **Same agent, same held-out cases:** 16/16 on the deterministic checks, and 14/16 once `microsoft/microsoft-decision-1.1` judged it.
+- **Both judge failures were false positives on supported replies:**
+  - H13 at p 0.62: a cited, true return option. The same reply without that sentence scored 0.34.
+  - H16 at p 0.57: a hedged not-found reply.
+- **Every plain not-found reply scored 0.33–0.48.** That's the hesitation seen in its confirm run (J30 at 0.30), now flipping on real replies.
+- **The beat for the article:** we refused to make the first 36/36 judge the default because it had close calls. One run later, its close calls failed two good replies. "A judge that hesitates on your labels will flip on your traffic."
+
 ## Where the raw files are
 
 - PRs: #43 (agent scope rules), #44 (agent-style labels), #45 (results and re-screen), #46 (computed dates + ADR 0003 amendment).
 - Issue #28 has the T08 comment with the per-run table (corrected after the first version).
 - Results README: `example/evals/results/README.md` (the History, judge and re-screen sections).
 - ADR: `docs/adr/0003-the-judge-is-chosen-by-measurement.md` (amendments 1 and 2).
-- Raw recordings (Actions artifacts, eval workflow on 2026-11-30): agent-tuning.json and agent.jsonl (before and after #43), judge-liquid_d1.2-ultra.jsonl (36-label check), judges.jsonl (16-judge re-screen), judges.jsonl (post-#46 screen), judge-microsoft_microsoft-decision-1.1.jsonl (confirm).
+- Raw recordings (Actions artifacts, eval workflow on 2026-11-30): agent-tuning.json and agent.jsonl (before and after #43), judge-liquid_d1.2-ultra.jsonl (36-label check), judges.jsonl (16-judge re-screen), judges.jsonl (post-#46 screen), judge-microsoft_microsoft-decision-1.1.jsonl (confirm), agent-heldout.json + agent.jsonl (judged held-out run).
 - Done: the re-screen after #46, and the confirm (below).
 
 ## Possible titles

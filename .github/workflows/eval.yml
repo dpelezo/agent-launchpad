@@ -10,7 +10,7 @@ name: eval
 # - agent:       the live agent over the chosen split, every case `runs` times, checked
 #                by `judge` (#30). Paid, capped by token_budget. A case passes only if it
 #                passed every run. Tune on `tuning`; run `heldout` once, never to tune.
-# - judge-check: judges against the 36 hand labels. Paid, capped by token_budget, which
+# - judge-check: judges against the 42 hand labels. Paid, capped by token_budget, which
 #                all judges in one run share. `judge` is `glm` (the chat model in
 #                LLM_MODEL), a decision model id such as typesafe/jev-1.14, or several,
 #                comma-separated: then the run ends with a comparison table (ADR 0003).
