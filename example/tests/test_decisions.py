@@ -177,10 +177,10 @@ def test_main_with_a_decision_judge_reports_latency_and_cost(
     assert judge_check.main(["--judge", "typesafe/jev-1.14", "--runs", "2"]) == 0
     out = capsys.readouterr().out
     assert "judge: typesafe/jev-1.14" in out
-    assert "run 2/2: judge agreed with 24/24" in out
+    assert "run 2/2: judge agreed with 36/36" in out
     assert "no close calls" in out
     assert "latency: median" in out
-    assert '"cost_usd": 0.0048' in out
+    assert '"cost_usd": 0.0072' in out
 
 
 def test_decisions_cli_needs_list(capsys: pytest.CaptureFixture[str]) -> None:
@@ -222,8 +222,8 @@ def test_screening_several_judges_makes_one_table(
 
     assert code == 0  # a screen reports failures in the table; it only fails if nothing ran
     rows = [line for line in out.splitlines() if line.startswith("| ")][2:]
-    assert rows[0].startswith("| good/judge | pass | 24/24 | 86%-100% |")
-    assert "| bad/judge | fail | 0/24 | 0%-14% | J01, J02, J03, J04, J05, J06 +18 more |" in out
+    assert rows[0].startswith("| good/judge | pass | 36/36 | 90%-100% |")
+    assert "| bad/judge | fail | 0/36 | 0%-10% | J01, J02, J03, J04, J05, J06 +30 more |" in out
     assert "| broken/model | fail | - | - | broken/model: HTTP 400" in out
     assert "$0.01" in rows[0]  # $0.00001 per call is $0.01 per 1,000 judgments
     assert "Judge comparison (1 run(s) per judge)" in summary.read_text()
@@ -238,13 +238,13 @@ def test_the_budget_is_shared_across_judges(
         return DecisionClient(model=model, api_key=FAKE_KEY, transport=transport)
 
     monkeypatch.setattr(judge_check.DecisionClient, "from_env", staticmethod(fake_from_env))
-    monkeypatch.setenv("LLM_TOKEN_BUDGET", "3000")  # 30 calls at 100 tokens: one judge and a bit
+    monkeypatch.setenv("LLM_TOKEN_BUDGET", "4500")  # 45 calls at 100 tokens: one judge and a bit
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
 
     judge_check.main(["--judge", "first/judge,second/judge,third/judge"])
     out = capsys.readouterr().out
 
-    assert "| first/judge | pass | 24/24 | 86%-100% |" in out
+    assert "| first/judge | pass | 36/36 | 90%-100% |" in out
     assert "| second/judge | fail | - | - | budget spent |" in out
     assert "third/judge" not in out.split("stopping:")[1].split("|")[0]
     assert "third/judge |" not in out
