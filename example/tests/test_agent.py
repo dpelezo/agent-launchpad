@@ -151,6 +151,8 @@ def test_system_prompt_carries_the_date_the_customer_and_every_policy() -> None:
     assert "Today is 2026-11-20" in signed_in
     assert f"signed in as {BEN}" in signed_in
     assert "not signed in" in anonymous
+    assert "Answer only what the customer asked" in signed_in
+    assert "use its wording from the list below" in signed_in
     for policy in store.policies:
         assert policy.id in signed_in
         assert policy.text in signed_in
