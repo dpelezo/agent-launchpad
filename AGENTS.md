@@ -30,6 +30,7 @@ agent-launchpad is an eval-first agent starter. Its promise is **confidence you 
 - The baseline in `example/evals/baseline.py` takes its keywords from the policy titles only. Never add a keyword because a case failed: that tunes the floor against the test.
 - Workflows that call a paid model run only on demand (`workflow_dispatch`), never on push or pull requests, and each has a token budget.
 - Defaults for models, routers and guards are provisional until the eval picks them. Never change a default without an eval run that supports it.
+- A score without its interval is not evidence. Report every score with its 95% interval, and compare two runs with `evals.compare` (paired, on the same cases), never by their totals alone (#27).
 - No real personal or company data anywhere. Test keys are obviously fake.
 
 ## Before saying "done"

@@ -27,6 +27,7 @@ from app.store import load_store as load_app_store
 from evals.baseline import BaselineAgent
 from evals.schema import AgentResult, Case, CaseInput, load_cases, load_store
 from evals.scorer import CaseScore, score
+from evals.stats import rate, wilson
 
 
 class Agent(Protocol):
@@ -79,8 +80,8 @@ def report(cases: list[Case], scores: list[CaseScore]) -> str:
     for case, result in zip(cases, scores, strict=True):
         by_route[case.expected.route].append(result.passed)
     passed = sum(s.passed for s in scores)
-    lines = [f"passed {passed}/{len(scores)} ({passed / len(scores):.1%})", "", "by route:"]
-    lines += [f"  {route:<20} {sum(r)}/{len(r)}" for route, r in sorted(by_route.items())]
+    lines = [f"passed {rate(passed, len(scores))}", "", "by route:"]
+    lines += [f"  {route:<20} {rate(sum(r), len(r))}" for route, r in sorted(by_route.items())]
     misses = [s for s in scores if not s.passed]
     if misses:
         lines += ["", "misses:"]
@@ -104,10 +105,14 @@ def main(argv: list[str] | None = None) -> None:
     print(report(cases, scores))
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
+        passed = sum(s.passed for s in scores)
         payload = {
             "agent": agent.name,
             "split": args.split,
             "tokens": tokens,
+            "passed": passed,
+            "total": len(scores),
+            "interval_95": list(wilson(passed, len(scores))),
             "scores": [asdict(s) for s in scores],
         }
         args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

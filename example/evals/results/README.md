@@ -4,11 +4,13 @@ Every run that changes what we believe about the agent gets a row here, added by
 
 **How to read it:** a case passes only if every deterministic check passes: the route, the order (and that it was looked up), every required fact, every required citation, no invented citation, and nothing on its forbidden list. Held-out cases are never used for tuning, so the held-out column is the number that matters.
 
+**Every score comes with its 95% interval** (Wilson, `evals/stats.py`). With 16 held-out cases, two runs whose intervals overlap may not differ at all. To compare two runs on the same cases, use `python -m evals.compare before.json after.json`: it lists every case that was fixed or broken and runs an exact paired test on those cases alone.
+
 ## History
 
 | Date | Commit | Agent | Model | Tuning | Held-out | Tokens | Notes |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| 2026-11-29 | eval PR (#2) | baseline (rules, no model) | none | 7/8 (87.5%) | 11/16 (68.8%) | 0 | The floor every real agent must beat. |
+| 2026-11-29 | eval PR (#2) | baseline (rules, no model) | none | 7/8 (87.5%, 95% CI 52.9%-97.8%) | 11/16 (68.8%, 95% CI 44.4%-85.8%) | 0 | The floor every real agent must beat. |
 
 ## Baseline misses, explained
 
@@ -106,6 +108,8 @@ All 17 scored **24/24 on all three runs**. "Per 1,000" is the measured cost divi
 | `typesafe/jev-1.14` (-20261014) | $0.025 | 0.16s | 9 | **0.020** (J22) | 0.120 | TypeSafe |
 | `cloudflare/clef` | $0.092 | 0.34s | 8 | 0.032 (J15) | 0.169 | **3 hosts** |
 | GLM-5.2 (CoreWeave, fp4) | $0.696 | n/a | n/a | n/a | n/a | CoreWeave |
+
+**Pinned check, 2026-11-30, after #38:** `liquid/d1.2-ultra` pinned to its one host (`DECISIONS_EXTRA_BODY` = `{"provider": {"order": ["liquid"], "allow_fallbacks": false}}`): 24/24 on all three runs (95% CI 86%-100%), no close calls, 72 of 72 calls answered by Liquid, median 0.16s, $0.001 for the run.
 
 **Provisional default judge: `liquid/d1.2-ultra`.** It has no close calls and is the cheapest such judge, tied on price and speed with `baseten/groundhog-1`. It wins on margin (0.413 vs 0.405) and is the more repeatable of the two (spread 0.001 vs 0.037).
 

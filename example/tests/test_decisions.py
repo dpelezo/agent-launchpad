@@ -222,9 +222,9 @@ def test_screening_several_judges_makes_one_table(
 
     assert code == 0  # a screen reports failures in the table; it only fails if nothing ran
     rows = [line for line in out.splitlines() if line.startswith("| ")][2:]
-    assert rows[0].startswith("| good/judge | pass | 24/24 |")
-    assert "| bad/judge | fail | 0/24 | J01, J02, J03, J04, J05, J06 +18 more |" in out
-    assert "| broken/model | fail | - | broken/model: HTTP 400" in out
+    assert rows[0].startswith("| good/judge | pass | 24/24 | 86%-100% |")
+    assert "| bad/judge | fail | 0/24 | 0%-14% | J01, J02, J03, J04, J05, J06 +18 more |" in out
+    assert "| broken/model | fail | - | - | broken/model: HTTP 400" in out
     assert "$0.01" in rows[0]  # $0.00001 per call is $0.01 per 1,000 judgments
     assert "Judge comparison (1 run(s) per judge)" in summary.read_text()
 
@@ -244,8 +244,8 @@ def test_the_budget_is_shared_across_judges(
     judge_check.main(["--judge", "first/judge,second/judge,third/judge"])
     out = capsys.readouterr().out
 
-    assert "| first/judge | pass | 24/24 |" in out
-    assert "| second/judge | fail | - | budget spent |" in out
+    assert "| first/judge | pass | 24/24 | 86%-100% |" in out
+    assert "| second/judge | fail | - | - | budget spent |" in out
     assert "third/judge" not in out.split("stopping:")[1].split("|")[0]
     assert "third/judge |" not in out
 

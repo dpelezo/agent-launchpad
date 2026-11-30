@@ -35,6 +35,7 @@ from app.llm import (
 )
 from evals.judge import RULES, Complete, JudgeLabel, build_state, judge, load_labels
 from evals.schema import load_store
+from evals.stats import share, wilson
 
 # Reasoning models think before answering; GLM-5.2 used up to 512 tokens on one
 # label and was cut off before saying YES or NO.
@@ -129,7 +130,8 @@ def close_calls(verdicts: list[Verdict]) -> list[str]:
 
 def report(verdicts: list[Verdict]) -> str:
     agreed = sum(v.agrees for v in verdicts)
-    lines = [f"judge agreed with {agreed}/{len(verdicts)} hand labels"]
+    total = len(verdicts)
+    lines = [f"judge agreed with {agreed}/{total} hand labels ({share(agreed, total)})"]
     for v in verdicts:
         if not v.agrees:
             said = "no clear answer" if v.answer is None else ("YES" if v.answer else "NO")
@@ -169,7 +171,21 @@ class Row:
         missed = self.error or ((shown + (f" +{more} more" if more > 0 else "")) or "-")
         hosts = ", ".join(sorted(self.hosts)) or "-"
         verdict = "pass" if self.passed else "fail"
-        return [self.judge, verdict, scores, missed, str(self.close), median, per_1k, hosts]
+        interval = "-"
+        if self.scores and not self.error:
+            low, high = wilson(self.labels - len(self.missed), self.labels)
+            interval = f"{low:.0%}-{high:.0%}"
+        return [
+            self.judge,
+            verdict,
+            scores,
+            interval,
+            missed,
+            str(self.close),
+            median,
+            per_1k,
+            hosts,
+        ]
 
 
 TABLE_HEAD = [
