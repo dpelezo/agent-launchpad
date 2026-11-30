@@ -35,7 +35,9 @@ The judge answers one question the scorer can't: does a reply state anything the
 | 2026-11-30 | #21 | GLM-5.2 | 24 | 71/72 | 31,696 | J22: right answer, wrong format, no date to check against. |
 | 2026-11-30 | #22 | GLM-5.2 | 24 | 71/72 | 31,784 | J04: NO in 3 tokens with no reasoning (8 such answers so far, all NO). |
 
-Not trusted yet. Next: GLM after #23, then Jev, Clef, Clef-flash and Kev on the same labels.
+All four rows ran GLM-5.2 through Telnyx. From #25 the chat model runs through OpenRouter (`z-ai/glm-5.2`), and a different host can behave differently, so GLM has to pass on OpenRouter before its earlier rows count. Each report lists the hosts that answered.
+
+Not trusted yet. Next: GLM after #23 on OpenRouter, then Jev, Clef, Clef-flash and Kev on the same labels.
 
 ## Not measured yet
 
