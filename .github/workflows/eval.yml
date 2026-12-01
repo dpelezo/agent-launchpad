@@ -25,7 +25,8 @@ name: eval
 # - optional: LLM_API_KEY and LLM_BASE_URL to use another OpenAI-compatible endpoint
 #   for the chat model; TYPESAFE_API_KEY for typesafe:* decision models
 # - optional: the LLM_EXTRA_BODY variable to pin one OpenRouter host for the chat model,
-#   and DECISIONS_EXTRA_BODY for a single decision judge (ignored when several are
+#   DECISIONS_EXTRA_BODY for a single decision judge and JUDGE_CHAT_EXTRA_BODY for a
+#   chat judge or a cascade's stage 2 (both ignored when several are
 #   screened at once), so a score never moves because a different host answered.
 #   Every report lists the hosts that did.
 
@@ -46,7 +47,7 @@ on:
         description: Most tokens a paid task may spend
         default: "40000"
       judge:
-        description: "Judge: the model that checks replies, never the agent's own (that's LLM_MODEL). Default none: no judge qualifies as default yet (ADR 0003). A comma list screens judges (judge-check)"
+        description: "Judge: the model that checks replies, never the agent's own (that's LLM_MODEL). Default none: no judge qualifies as default yet (ADR 0003). A decision model id, chat:<model>, or cascade:<decision>+chat:<model> (ADR 0004); a comma list screens judges (judge-check)"
         default: none
       runs:
         description: "Runs per case (agent, baseline) or per judge (judge-check): 1 to screen, 3 to trust"
@@ -97,6 +98,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           DECISIONS_EXTRA_BODY: ${{ vars.DECISIONS_EXTRA_BODY }}
+          JUDGE_CHAT_EXTRA_BODY: ${{ vars.JUDGE_CHAT_EXTRA_BODY }}
           LLM_RECORDING: record
           LLM_RECORDING_PATH: .eval-runs/baseline.jsonl
         run: |
@@ -119,6 +121,7 @@ jobs:
           LLM_EXTRA_BODY: ${{ vars.LLM_EXTRA_BODY }}
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           DECISIONS_EXTRA_BODY: ${{ vars.DECISIONS_EXTRA_BODY }}
+          JUDGE_CHAT_EXTRA_BODY: ${{ vars.JUDGE_CHAT_EXTRA_BODY }}
           LLM_RECORDING: record
           LLM_RECORDING_PATH: .eval-runs/agent.jsonl
         run: |
@@ -143,11 +146,12 @@ jobs:
           LLM_MODEL: ${{ vars.LLM_MODEL }}
           LLM_EXTRA_BODY: ${{ vars.LLM_EXTRA_BODY }}
           DECISIONS_EXTRA_BODY: ${{ vars.DECISIONS_EXTRA_BODY }}
+          JUDGE_CHAT_EXTRA_BODY: ${{ vars.JUDGE_CHAT_EXTRA_BODY }}
           LLM_RECORDING: record
         run: |
           [ "$JUDGE" != "none" ] || { echo "judge-check needs a judge id or a comma list in the judge input."; exit 1; }
           # A host pin belongs to one model: drop it when several judges run together.
-          case "$JUDGE" in *,*) unset DECISIONS_EXTRA_BODY ;; esac
+          case "$JUDGE" in *,*) unset DECISIONS_EXTRA_BODY JUDGE_CHAT_EXTRA_BODY ;; esac
           if [ "$JUDGE" = "glm" ]; then
             test -n "$LLM_API_KEY$OPENROUTER_API_KEY" || { echo "The OPENROUTER_API_KEY secret is missing."; exit 1; }
             test -n "$LLM_MODEL" || { echo "The LLM_MODEL variable is missing."; exit 1; }

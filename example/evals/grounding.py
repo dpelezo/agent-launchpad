@@ -8,22 +8,22 @@ an unchecked reply is never counted as a pass.
 
 The judge must be a different model from the agent (#29): a model may favour its own
 replies, and agreeing with fixed hand labels doesn't rule that out. `glm`, or any id
-equal to LLM_MODEL, is refused unless `allow_self` is set for an experiment.
+equal to LLM_MODEL, is refused at either stage of a cascade unless `allow_self` is set
+for an experiment. Judge ids are parsed by evals/judges.py; a cascade (ADR 0004) sends
+only the decision model's close calls to its chat judge.
 """
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.decisions import DecisionClient
 from app.llm import ChatClient, LLMError
 from evals.judge import RULES, SUPPORTED, UNSUPPORTED, build_state, judge
-from evals.judge_check import YES_AT, as_complete
+from evals.judge_check import as_complete
+from evals.judges import YES_AT, chat_client, is_close, parse, uses_agent_model
 from evals.schema import AgentResult, Case
-
-GLM = "glm"
 
 
 class SelfJudgeError(LLMError):
@@ -55,19 +55,23 @@ class Grounding:
     decisions: DecisionClient | None = None
     chat: ChatClient | None = None
     unchecked: list[str] = field(default_factory=list[str])
+    escalated: list[str] = field(default_factory=list[str])  # cases stage 2 decided
 
     @classmethod
     def from_env(cls, judge_id: str, *, allow_self: bool = False) -> Grounding:
-        agent_model = (os.environ.get("LLM_MODEL") or "").strip()
-        is_self = judge_id == GLM or (bool(agent_model) and judge_id == agent_model)
-        if is_self and not allow_self:
+        spec = parse(judge_id)
+        if uses_agent_model(spec) and not allow_self:
             raise SelfJudgeError(
-                f"the judge {judge_id!r} is the agent's own model ({agent_model or 'LLM_MODEL'}); "
+                f"the judge {judge_id!r} uses the agent's own model (LLM_MODEL); "
                 "pick a different judge (#29) or pass --allow-self-judge for an experiment"
             )
-        if judge_id == GLM:
-            return cls(judge_id, chat=ChatClient.from_env())
-        return cls(judge_id, decisions=DecisionClient.from_env(judge_id))
+        decisions = DecisionClient.from_env(spec.decision) if spec.decision else None
+        chat = chat_client(spec.chat) if spec.chat else None
+        return cls(judge_id, decisions=decisions, chat=chat)
+
+    def _no_answer(self, case: Case) -> str:
+        self.unchecked.append(case.id)
+        return f"judge: {self.judge} gave no answer, so the reply is unchecked"
 
     async def failure(self, case: Case, result: AgentResult, store: dict[str, Any]) -> str | None:
         """The reason the reply fails, or None if the judge finds it supported."""
@@ -75,23 +79,29 @@ class Grounding:
         if self.decisions is not None:
             state = build_state(result.reply, order, policies, case.input.today)
             p = (await self.decisions.yes_no(state, RULES, UNSUPPORTED, SUPPORTED)).yes
-            if p is None:
-                self.unchecked.append(case.id)
-                return f"judge: {self.judge} gave no answer, so the reply is unchecked"
-            if p >= YES_AT:
-                return f"judge: unsupported claim (p = {p:.2f})"
-            return None
+            close = p is None or is_close(p)
+            if self.chat is None or not close:
+                if p is None:
+                    return self._no_answer(case)
+                return f"judge: unsupported claim (p = {p:.2f})" if p >= YES_AT else None
+            self.escalated.append(case.id)
         if self.chat is None:
             raise LLMError(f"judge {self.judge!r} has no client")
         verdict = await judge(
             result.reply, order, policies, as_complete(self.chat), case.input.today
         )
         if verdict is None:
-            self.unchecked.append(case.id)
-            return f"judge: {self.judge} gave no answer, so the reply is unchecked"
-        return "judge: unsupported claim" if verdict else None
+            return self._no_answer(case)
+        stage = " (stage 2)" if self.decisions is not None else ""
+        return f"judge: unsupported claim{stage}" if verdict else None
 
     def usage(self) -> dict[str, Any]:
-        client = self.decisions or self.chat
-        report: dict[str, Any] = client.usage_report() if client else {}
-        return {"judge": self.judge, **report, "unchecked": self.unchecked}
+        report: dict[str, Any] = {"judge": self.judge}
+        if self.decisions is not None and self.chat is not None:
+            report["stage1"] = self.decisions.usage_report()
+            report["stage2"] = self.chat.usage_report()
+            report["escalated"] = self.escalated
+        else:
+            client = self.decisions or self.chat
+            report.update(client.usage_report() if client else {})
+        return {**report, "unchecked": self.unchecked}
