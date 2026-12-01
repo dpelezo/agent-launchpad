@@ -64,7 +64,9 @@ jobs:
   run:
     name: eval (${{ inputs.task }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Judges in a screen run one after another, and a slow chat model can take 9 minutes
+    # for the labels alone (mistral-large-4-0, 2026-11-30). The token budget caps cost.
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: example

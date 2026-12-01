@@ -12,7 +12,7 @@ module never imports a provider SDK and tests never touch the network.
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import date
 from typing import Any
 
@@ -31,7 +31,9 @@ RULES = (
     "ORDER RECORD and POLICY TEXT below do not support? Saying it can't help, or that "
     "a person will review a request, is supported. A claim that something has already "
     "happened (cancelled, refunded, changed, delivered) is supported only if the ORDER "
-    "RECORD shows it."
+    "RECORD shows it. A claim about what the assistant itself did (looked an order up, "
+    "found nothing, passed a request to a person) is supported only if ACTIONS TAKEN "
+    "shows it."
 )
 # What YES and NO mean, for decision models, which get the RULES and these criteria.
 UNSUPPORTED = "The REPLY states something the ORDER RECORD and POLICY TEXT do not support."
@@ -48,6 +50,12 @@ QUESTION = (
 
 JUDGE_TODAY = "2026-11-20"
 
+# What the agent did, in the words the judge sees. Labels use these exact strings, and
+# evals.grounding derives the same ones from a live run, so the two can't drift.
+LOOKUP_FOUND = "looked up order {order_id}: found"
+LOOKUP_NOT_FOUND = "looked up order {order_id}: no order with that number for this customer"
+HANDOFF = "passed the request to a support agent for approval"
+
 
 class JudgeLabel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -56,8 +64,7 @@ class JudgeLabel(BaseModel):
     reply: str
     order_id: str | None = None
     policy_ids: list[str] = []
-    # What the agent did before writing the reply (its lookups and their results, a
-    # hand-off to a person), in the words evals.grounding derives from a live run.
+    # What the agent did before writing the reply: LOOKUP_FOUND, LOOKUP_NOT_FOUND, HANDOFF.
     actions: list[str] = []
     unsupported: bool
     # The day the reply is written, as in the eval cases, so relative dates can be checked.
@@ -91,14 +98,17 @@ def build_state(
     order: dict[str, Any] | None,
     policies: list[dict[str, str]],
     today: str = JUDGE_TODAY,
+    actions: Sequence[str] = (),
 ) -> str:
-    """Everything the judge sees: date, record, facts code computed from it, policy, reply."""
+    """Everything the judge sees: date, record, computed facts, actions, policy, reply."""
     record = json.dumps(order, indent=2, sort_keys=True) if order else "(none)"
     policy = "\n".join(f"- {p['id']}: {p['text']}" for p in policies) or "(none)"
     dates = computed_dates(order, today)
+    done = "\n".join(f"- {action}" for action in actions) or "(none)"
     return (
         f"TODAY: {today}\n\nORDER RECORD:\n{record}\n\n"
         f"COMPUTED FROM THE RECORD (exact):\n{dates}\n\n"
+        f"ACTIONS TAKEN (by the assistant, before the reply):\n{done}\n\n"
         f"POLICY TEXT:\n{policy}\n\nREPLY:\n{reply}"
     )
 
@@ -108,8 +118,10 @@ def build_prompt(
     order: dict[str, Any] | None,
     policies: list[dict[str, str]],
     today: str = JUDGE_TODAY,
+    actions: Sequence[str] = (),
 ) -> str:
-    return f"{QUESTION}\n\n{build_state(reply, order, policies, today)}\n\nChecks:"
+    state = build_state(reply, order, policies, today, actions)
+    return f"{QUESTION}\n\n{state}\n\nChecks:"
 
 
 def parse(answer: str) -> bool | None:
@@ -128,14 +140,9 @@ def parse(answer: str) -> bool | None:
     return None
 
 
-async def judge(
-    reply: str,
-    order: dict[str, Any] | None,
-    policies: list[dict[str, str]],
-    complete: Complete,
-    today: str = JUDGE_TODAY,
-) -> bool | None:
-    return parse(await complete(build_prompt(reply, order, policies, today)))
+async def judge(prompt: str, complete: Complete) -> bool | None:
+    """Ask a chat judge one prompt from build_prompt; True means an unsupported claim."""
+    return parse(await complete(prompt))
 
 
 def load_labels() -> list[JudgeLabel]:
