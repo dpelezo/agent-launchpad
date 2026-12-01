@@ -9,10 +9,10 @@ Paid when run live; free when replaying a recorded run. Exits 1 on any disagreem
 any run, so a workflow fails loudly instead of trusting a judge that is wrong. The same
 model can answer the same prompt differently, so one clean run is not enough to trust it.
 
-`--judge` defaults to DEFAULT_JUDGE, the decision model picked by the comparison of
-2026-11-30 (evals/results/README.md). `glm` uses the chat model in LLM_MODEL; any other
-value is a decision model (see app/decisions.py), asked the same question about the same
-labels, so judges are compared on equal terms. ADR 0003 explains why.
+`--judge` takes any judge id from evals/judges.py: a decision model, `chat:<model>`,
+`glm` (the agent's own chat model, for experiments), or `cascade:<decision>+chat:<model>`
+(ADR 0004), or several, comma-separated. Every judge is asked the same question about
+the same labels, so judges are compared on equal terms. ADR 0003 explains why.
 """
 
 from __future__ import annotations
@@ -43,6 +43,7 @@ from evals.judge import (
     judge,
     load_labels,
 )
+from evals.judges import CLOSE_CALL, YES_AT, JudgeSpec, chat_client, is_close, parse
 from evals.schema import load_store
 from evals.stats import share, wilson
 
@@ -50,16 +51,12 @@ from evals.stats import share, wilson
 # label and was cut off before saying YES or NO.
 JUDGE_MAX_TOKENS = 2048
 RAW_SHOWN = 300  # characters of a disagreeing answer printed in the log
-# A decision model answers with a probability of YES (unsupported). At or above this it
-# counts as YES. Answers this close to the threshold are listed as close calls.
 # The judge checked when --judge is left out: the only one at 36/36 on all three runs (before
 # J37-J42 were added; it needs the 42-label check again).
 # It is not the default for live runs: it has close calls, so under ADR 0003 no judge
 # qualifies as default yet, and live runs use the deterministic checks alone.
 DEFAULT_JUDGE = "microsoft/microsoft-decision-1.1"
-YES_AT = 0.5
 MISSED_SHOWN = 6  # label ids listed per judge in the comparison table
-CLOSE_CALL = 0.3
 
 
 @dataclass(frozen=True)
@@ -69,6 +66,7 @@ class Verdict:
     raw: str = ""
     probability: float | None = None
     seconds: float = 0.0
+    escalated: bool = False  # a cascade sent this label to its chat judge
 
     @property
     def agrees(self) -> bool:
@@ -124,6 +122,43 @@ async def check_decisions(labels: list[JudgeLabel], client: DecisionClient) -> l
     return verdicts
 
 
+def _keeping(complete: Complete, sink: list[str]) -> Complete:
+    """`complete`, keeping every answer in `sink` so a report can show it."""
+
+    async def keep(prompt: str) -> str:
+        sink.append(await complete(prompt))
+        return sink[-1]
+
+    return keep
+
+
+async def check_cascade(
+    labels: list[JudgeLabel], client: DecisionClient, complete: Complete
+) -> list[Verdict]:
+    """ADR 0004: the decision model scores every label; its close calls go to the chat judge.
+
+    A confident score is the verdict. A close call is decided by the chat judge's YES/NO,
+    and the verdict keeps no probability, so it is never counted as a close call again.
+    """
+    store = load_store()
+    verdicts: list[Verdict] = []
+    for label in labels:
+        order, policies = context(label, store)
+        state = build_state(label.reply, order, policies, label.today)
+        decision = await client.yes_no(state, RULES, UNSUPPORTED, SUPPORTED)
+        p = decision.yes
+        if p is not None and not is_close(p):
+            raw = f"p(unsupported) = {p:.3f}"
+            verdicts.append(Verdict(label, p >= YES_AT, raw, p, decision.seconds))
+            continue
+        said: list[str] = []
+        answer = await judge(label.reply, order, policies, _keeping(complete, said), label.today)
+        first = "no usable answer" if p is None else f"p(unsupported) = {p:.3f}"
+        raw = f"stage 1 {first}; stage 2: {said[-1] if said else ''}"
+        verdicts.append(Verdict(label, answer, raw, None, decision.seconds, escalated=True))
+    return verdicts
+
+
 def close_calls(verdicts: list[Verdict]) -> list[str]:
     """Right or wrong, answers near the threshold show how sure the judge really is."""
     near = [
@@ -161,6 +196,7 @@ class Row:
     cost: float = 0.0
     tokens: int = 0
     hosts: dict[str, int] = field(default_factory=dict[str, int])
+    escalated: int = 0  # cascade only: labels the chat judge decided, over all runs
     error: str = ""
 
     @property
@@ -181,8 +217,9 @@ class Row:
         if self.scores and not self.error:
             low, high = wilson(self.labels - len(self.missed), self.labels)
             interval = f"{low:.0%}-{high:.0%}"
+        name = self.judge + (f" (stage 2: {self.escalated})" if self.escalated else "")
         return [
-            self.judge,
+            name,
             verdict,
             scores,
             interval,
@@ -224,22 +261,49 @@ def _note(row: Row, verdicts: list[Verdict]) -> None:
     row.missed += [v.label.id for v in verdicts if not v.agrees and v.label.id not in row.missed]
     row.close += len(close_calls(verdicts))
     row.seconds += [v.seconds for v in verdicts if v.seconds]
+    row.escalated += sum(v.escalated for v in verdicts)
 
 
-def run_glm(row: Row, runs: int, budget: int | None) -> None:
-    client = ChatClient.from_env()
+def _add_usage(row: Row, client: ChatClient | DecisionClient) -> None:
+    row.calls += client.calls
+    row.cost += client.cost
+    row.tokens += client.used
+    for host, n in client.providers.items():
+        row.hosts[host] = row.hosts.get(host, 0) + n
+    print("usage:", json.dumps(client.usage_report()))
+
+
+def run_chat(row: Row, spec: JudgeSpec, runs: int, budget: int | None) -> None:
+    client = chat_client(spec.chat or "")
     if budget is not None:
         client.budget = budget
-    print(f"model: {client.model}  recording: {client.recording}")
+    print(f"judge: {row.judge}  model: {client.model}  recording: {client.recording}")
     try:
         for run in range(1, runs + 1):
             verdicts = asyncio.run(check(load_labels(), as_complete(client)))
             print(f"run {run}/{runs}: {report(verdicts)}")
             _note(row, verdicts)
     finally:
-        row.calls, row.cost, row.tokens = client.calls, client.cost, client.used
-        row.hosts = dict(client.providers)
-        print("usage:", json.dumps(client.usage_report()))
+        _add_usage(row, client)
+
+
+def run_cascade(row: Row, spec: JudgeSpec, runs: int, budget: int | None) -> None:
+    decisions = DecisionClient.from_env(spec.decision or "")
+    chat = chat_client(spec.chat or "")
+    if budget is not None:
+        decisions.budget = chat.budget = budget
+    print(f"judge: {row.judge}  recording: {decisions.recording}")
+    try:
+        for run in range(1, runs + 1):
+            verdicts = asyncio.run(check_cascade(load_labels(), decisions, as_complete(chat)))
+            sent = sum(v.escalated for v in verdicts)
+            print(f"run {run}/{runs}: {report(verdicts)}")
+            print(f"  stage 2 decided {sent} of {len(verdicts)} labels")
+            print("\n".join(close_calls(verdicts)) or "  no close calls left")
+            _note(row, verdicts)
+    finally:
+        _add_usage(row, decisions)
+        _add_usage(row, chat)
 
 
 def run_decisions(row: Row, runs: int, budget: int | None) -> None:
@@ -257,9 +321,17 @@ def run_decisions(row: Row, runs: int, budget: int | None) -> None:
             ordered = sorted(row.seconds)
             print(f"latency: median {ordered[len(ordered) // 2]:.3f}s, max {ordered[-1]:.3f}s")
     finally:
-        row.calls, row.cost, row.tokens = client.calls, client.cost, client.used
-        row.hosts = dict(client.providers)
-        print("usage:", json.dumps(client.usage_report()))
+        _add_usage(row, client)
+
+
+def run_judge(row: Row, runs: int, budget: int | None) -> None:
+    spec = parse(row.judge)
+    if spec.is_cascade:
+        run_cascade(row, spec, runs, budget)
+    elif spec.chat is not None:
+        run_chat(row, spec, runs, budget)
+    else:
+        run_decisions(row, runs, budget)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -268,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--judge",
         default=DEFAULT_JUDGE,
-        help="glm, a decision model id, or several, comma-separated",
+        help="a judge id (see evals/judges.py), or several, comma-separated",
     )
     args = parser.parse_args(argv)
     judges = [j.strip() for j in args.judge.split(",") if j.strip()]
@@ -284,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         rows.append(row)
         left = None if total is None else max(total - spent, 0)
         try:
-            (run_glm if name == "glm" else run_decisions)(row, args.runs, left)
+            run_judge(row, args.runs, left)
         except BudgetExceededError as error:
             row.error = "budget spent"
             print(f"stopping: {error}")
