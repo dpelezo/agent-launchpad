@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from evals.schema import Route, load_cases, load_store
+from evals.schema import SPLITS, Route, load_cases, load_store
 
 ORDER_ROUTES = {Route.ORDER_STATUS, Route.RETURN_ELIGIBILITY, Route.NEEDS_APPROVAL}
 
@@ -12,11 +12,9 @@ pytestmark = pytest.mark.unit
 
 
 def test_case_ids_are_unique_and_splits_dont_overlap() -> None:
-    tuning = {c.id for c in load_cases("tuning")}
-    heldout = {c.id for c in load_cases("heldout")}
-    assert len(tuning) == len(load_cases("tuning"))
-    assert len(heldout) == len(load_cases("heldout"))
-    assert not tuning & heldout
+    ids = [c.id for c in load_cases("all")]
+    assert len(ids) == len(set(ids))
+    assert len(ids) == sum(len(load_cases(split)) for split in SPLITS)
 
 
 def test_most_cases_are_held_out() -> None:

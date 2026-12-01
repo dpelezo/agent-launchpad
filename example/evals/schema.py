@@ -70,9 +70,15 @@ class AgentResult(Strict):
     tokens: int = 0
 
 
+# tuning: tune against these. heldout: never tuned against, run once per finished change.
+# regression: an old held-out set that has steered tuning (#59). It still catches
+# breakages, but its score is no longer evidence about unseen cases.
+SPLITS = ("tuning", "heldout", "regression")
+
+
 def load_cases(split: str) -> list[Case]:
-    """Load `tuning`, `heldout` or `all` cases."""
-    names = ["tuning", "heldout"] if split == "all" else [split]
+    """Load one split's cases, or `all` of them."""
+    names = list(SPLITS) if split == "all" else [split]
     cases: list[Case] = []
     for name in names:
         path = CASES_DIR / f"{name}.jsonl"

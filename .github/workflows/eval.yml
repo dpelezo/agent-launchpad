@@ -41,7 +41,7 @@ on:
       split:
         description: Which cases (baseline and agent)
         type: choice
-        options: [heldout, tuning, all]
+        options: [heldout, tuning, regression, all]
         default: heldout
       token_budget:
         description: Most tokens a paid task may spend

@@ -33,7 +33,7 @@ from app.llm import ChatClient
 from app.store import load_store as load_app_store
 from evals.baseline import BaselineAgent
 from evals.grounding import Grounding, SelfJudgeError
-from evals.schema import AgentResult, Case, CaseInput, load_cases, load_store
+from evals.schema import SPLITS, AgentResult, Case, CaseInput, load_cases, load_store
 from evals.scorer import CaseScore, score
 from evals.stats import rate, wilson
 
@@ -165,7 +165,7 @@ def report(cases: list[Case], scores: list[CaseScore]) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agent", default="baseline", choices=["baseline", "live"])
-    parser.add_argument("--split", default="all", choices=["tuning", "heldout", "all"])
+    parser.add_argument("--split", default="all", choices=[*SPLITS, "all"])
     parser.add_argument("--runs", type=int, default=1, help="run every case this many times")
     parser.add_argument("--judge", help="decision model that checks replies for unsupported claims")
     parser.add_argument(
