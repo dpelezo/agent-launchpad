@@ -21,6 +21,8 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | after #55 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; no judge | **12/12 pass^3 (100%, 95% CI 75.8%-100%)**; runs 12, 12, 12 | **16/16 pass^3 (100%, 95% CI 80.6%-100%)**; runs 16, 16, 16 | 74,229 + 107,818 | Route rules for changes that can't be made and for questions with no order number. Held-out vs the first agent run: fixed H04, H13, H14 (p = 0.250). Held-out vs the baseline: fixed H03, H04, H05, H11, H13 (p = 0.062). Read the caveats below. |
 | 2026-11-30 | after #55, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge `microsoft/microsoft-decision-1.1` (Azure) | not run | 14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%); runs 14, 16, 15 | 106,130 (judge: $0.0008) | The same agent as the 16/16 row, judged. Every deterministic check passed; the judge failed H13 (p 0.62 on 2 runs) and H16 (p 0.57 on 1 run). Both look like judge false positives (below). |
 | 2026-11-30 | T13 + BP-1010, T11 tightened | baseline (rules, no model) | none | 8/13 (61.5%, 95% CI 35.5%-82.3%) | not run | 0 | New T13 (status of an unshipped order; don't volunteer cancel or change options) passes on the baseline, which never volunteers anything. T11 gains must_not for the J37 sentence. |
+| 2026-11-30 | main (#70), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 9/13 pass^3 (69.2%, 95% CI 42.4%-87.3%); runs 10, 9, 10 | not run | 82,249 | Before #71. T13 volunteered change options on every run, T11 added uncited return terms, T03 claimed exchanges, T08 named a refund method. |
+| 2026-11-30 | #71, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | **11/13 pass^3 (84.6%, 95% CI 57.8%-95.7%)**; runs 12, 13, 11 | not run | 83,583 | Fixed T03, T13; broke none (paired p = 0.50, could be noise). The J37 sentence went from 3 of 39 replies to 0. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -200,6 +202,25 @@ Same agent (GLM-5.2 on CoreWeave), 16 held-out cases, 3 runs, judged by `cascade
   - don't volunteer change options on a status question;
   - don't comment on agent review when a change can't be made.
 - **Held-out set:** it has now been run three times, which is another reason for #59 (a fresh held-out set).
+
+### No volunteered change options, no comment on review (#71), 2026-11-30
+
+Tuning, 3 runs each, same model and host, judged by the default cascade:
+- **Before (`main`):** 9/13, with runs of 10, 9 and 10.
+- **After:** 11/13, with runs of 12, 13 and 11.
+- **`evals.compare`:** fixed T03 and T13, broke nothing. The paired p is 0.50, so this alone can't rule out noise.
+
+| Case | Before | After | Classified as |
+| --- | --- | --- | --- |
+| T13 status of an unshipped order | failed all 3 runs: volunteered "you can still cancel or change the shipping address" | passes. Runs 1 and 2 are clean. **Run 3 still volunteered** "it can still be cancelled or have its address changed", which none of the `must_not` phrases match. It cited both policies, so the judge found it supported. | **Caused by #71**, 2 of 3 runs. Run 3 is a hole in a lexical check (#58). |
+| T03 return eligibility | failed: "can be returned **or exchanged**" with P-EXCHANGES uncited | passes; no run mentions exchanges | **Probably caused by #71** (the wider "don't add other policies" rule), but run-to-run variation can't be ruled out |
+| T11 cancel a shipped order | failed all 3 runs: return terms added without citing P-RETURN-WINDOW or P-RETURN-CONDITION | fails 1 run of 3 (run 3: "returned within 30 days" with only P-CANCELLATION cited, p 0.997) | **Improved, not fixed.** The failure was never the J37 sentence. It's volunteered, uncited return terms. |
+| T08 cancelled order | failed: "to your original payment method" (the J35 pattern) | fails in 2 runs, same sentence, decided by stage 2 | **Unchanged.** #71 doesn't target it. |
+| J37 sentence | in 3 of 39 replies, all T12, which passed because Haiku called it supported | in 0 of 39 replies | **Caused by #71.** The prompt no longer contains the sentence for the agent to repeat. |
+
+**What's still open:**
+- **Agent:** volunteered return terms (T11) and the refund method (T08).
+- **Cases:** T13's `must_not` misses "can still be cancelled" and "address changed", and T12 has no check for the J37 sentence. Fixing those is a cases PR.
 
 ## Baseline misses, explained
 
