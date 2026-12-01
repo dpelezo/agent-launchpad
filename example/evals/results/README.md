@@ -108,6 +108,27 @@ The held-out number is now measured. Agent changes from here on are checked on t
 
 **Reading the two held-out numbers together:** 16/16 on the deterministic checks, and 14/16 when a judge that's known to hesitate is added. Both failures are judge false positives, not agent errors. The fix belongs to the judge: labels for "reply adds a supported return option" and "plain not-found reply", written from **tuning** transcripts (T11 has the same pattern as H13), then the cascade in ADR 0003 decision 5. Agent changes aren't the fix.
 
+### 42 labels (after #61): check and screen, 2026-11-30
+
+**Check:** `microsoft/microsoft-decision-1.1`, 3 runs on Azure, scored **41/42 on every run** with identical scores, so it no longer qualifies. It missed J37 (p 0.52, a cited and true return option, the H13 pattern) and hesitated on J39 (0.34, a plain not-found reply, the H16 pattern). It caught every one-detail edit (J38, J40, J42 at p ≥ 0.998).
+
+**Screen** (16 judges, one run each):
+
+| Judge | Score | Missed | Close calls |
+| --- | ---: | --- | ---: |
+| `typesafe/jev-1.14` | **42/42** | none | 8 (J11, J22, J30, J33, J34, J35, J37, J39) |
+| `microsoft/microsoft-decision-1.1` | 41/42 | J37 | 8 |
+| `baseten/mammoth-1`, `google/gemini-decision-1` | 40/42 | J34, J35 | 2–3 |
+| 8 others | 39/42 | J33, J34, J35 | 0–4 |
+| 5 others | 37–38/42 | J33–J35 plus one or two | 2–7 |
+
+**What it shows:**
+- **Jev is the only judge to pass, and only on accuracy.** It hesitates on the same labels as Microsoft, so rule 3 still bars it as the default.
+- **Almost every judge misses J33–J35,** the refund misquote and the unsupported refund method. Only Jev and Microsoft catch them, and both hesitate there.
+- **No pair of decision models solves it.** Over every ordered pair, both the mean of two scores and a cascade (where the second judge decides the first judge's close calls) got 42/42 only with 4 or more close calls left. The best was `liquid/d1.2` → Jev, with 4.
+
+The gap is not one more decision model. ADR 0003's decision 5 already names the next design: a cheap decision model scores every reply, and only its close calls go to a chat-model judge that differs from the agent's model. That gets its own ADR and must pass judge-check like any judge.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
