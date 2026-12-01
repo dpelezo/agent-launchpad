@@ -1,6 +1,6 @@
 # 0004: A cascade judge: a decision model first, a chat model for its close calls
 
-- **Status:** proposed
+- **Status:** accepted (2026-11-30)
 - **Date:** 2026-11-30
 - **Builds on:** [ADR 0003](0003-the-judge-is-chosen-by-measurement.md), decision 5 ("Not decided yet: a cascade")
 - **Evidence:** results PRs #45, #60, #62, and the "The judge" section of `example/evals/results/README.md`
@@ -47,6 +47,8 @@ The cascade is qualified **as a unit**, the same way as any judge:
   - Stage 2: bar 1 on three runs as a standalone chat judge on all labels, so it's trusted on more than the close calls it happens to see.
 - **Self-judge rule (#29):** neither stage may be the agent's model, and stage 2 should come from a different model family than the agent. A model may favour replies in its own style.
 - **Selection** follows ADR 0003's order: no free endpoints, then the cheapest cascade per 1,000 replies (measured, counting stage-2 calls), then the widest stage-1 margin. Each stage is pinned to the host that answered its confirm runs.
+
+**Stage 1 candidate confirmed:** `typesafe/jev-1.14` scored 42/42 on three runs (126/126, pinned to TypeSafe, $0.0035). It made the same 8 close calls each run (J11, J22, J30, J33, J34, J35, J37, J39), and its scores varied by up to 0.1 between runs. Its smallest margin was 0.02 (J34 at 0.52). That is exactly what stage 2 is for, and it's why stage 1 alone can't be the default.
 
 **Cost:** stage 2 runs only on close calls. At today's rates, Jev sends 8 of 42 labels (19%) to stage 2. The chat model's price applies to those calls only.
 

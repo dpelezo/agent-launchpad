@@ -127,6 +127,8 @@ The held-out number is now measured. Agent changes from here on are checked on t
 - **Almost every judge misses J33–J35,** the refund misquote and the unsupported refund method. Only Jev and Microsoft catch them, and both hesitate there.
 - **No pair of decision models solves it.** Over every ordered pair, both the mean of two scores and a cascade (where the second judge decides the first judge's close calls) got 42/42 only with 4 or more close calls left. The best was `liquid/d1.2` → Jev, with 4.
 
+**Jev confirm** (3 runs, pinned to TypeSafe): **42/42 on every run** (126/126), with the same 8 close calls each time. Unlike Microsoft, its scores vary between runs, by up to 0.1, and its smallest margin was 0.02 (J34 at 0.52). It qualifies on bar 1 but not rule 3, which makes it the stage-1 candidate for ADR 0004.
+
 The gap is not one more decision model. ADR 0003's decision 5 already names the next design: a cheap decision model scores every reply, and only its close calls go to a chat-model judge that differs from the agent's model. That gets its own ADR and must pass judge-check like any judge.
 
 ## Baseline misses, explained
