@@ -251,6 +251,21 @@
       "tracking": null,
       "items": [{ "name": "Glacier sleeping bag", "price": "189.00", "final_sale": false }],
       "total": "189.00"
+    },
+    {
+      "id": "BP-1016",
+      "email": "rosa.lindgren@example.com",
+      "status": "returned",
+      "placed_on": "2026-10-28",
+      "shipped_on": "2026-10-30",
+      "delivered_on": "2026-11-03",
+      "shipping": "standard",
+      "carrier": "FedEx",
+      "tracking": "TRK-4D1C72",
+      "items": [{ "name": "Trail stove kit", "price": "74.00", "final_sale": false }],
+      "total": "74.00",
+      "returned_on": "2026-11-09",
+      "refund": { "amount": "74.00", "issued_on": "2026-11-13" }
     }
   ]
 }

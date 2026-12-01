@@ -228,7 +228,7 @@ def test_main_records_runs_and_judge(tmp_path: Path, capsys: pytest.CaptureFixtu
     main(["--split", "tuning", "--runs", "2", "--out", str(out)])
     printed = capsys.readouterr().out
     assert "runs: 2  judge: none" in printed
-    assert "run 1: 8/13" in printed  # the baseline on tuning
+    assert "run 1: 8/16" in printed  # the baseline on tuning
     payload = json.loads(out.read_text())
     assert payload["runs"] == 2
     assert payload["judge"] is None
