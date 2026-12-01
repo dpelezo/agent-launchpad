@@ -9,9 +9,19 @@ import pytest
 from app.decisions import DecisionClient
 from app.llm import ChatClient
 from evals.compare import compare
-from evals.grounding import Grounding, SelfJudgeError, context
+from evals.grounding import Grounding, SelfJudgeError, actions_taken, context
+from evals.judge import Complete
 from evals.run import evaluate_runs, every_run, flaky, known_citations, main, report_runs
-from evals.schema import AgentResult, CaseInput, Route, load_cases, load_store
+from evals.schema import (
+    AgentResult,
+    Case,
+    CaseInput,
+    Expected,
+    Route,
+    ToolCall,
+    load_cases,
+    load_store,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
@@ -104,6 +114,52 @@ def test_context_uses_the_cases_order_and_every_relevant_policy() -> None:
     assert order["id"] == case.expected.order_id
     ids = [p["id"] for p in policies]
     assert ids == list(dict.fromkeys([*case.expected.citations, "P-FINAL-SALE"]))
+
+
+def test_actions_taken_reruns_each_lookup_with_the_cases_email() -> None:
+    store = load_store()
+    owner = next(o["email"] for o in store["orders"] if o["id"] == "BP-1003")
+
+    def case(email: str | None) -> Case:
+        return Case(
+            id="X",
+            input=CaseInput(message="m", email=email, today="2026-11-20"),
+            expected=Expected(route=Route.NEEDS_APPROVAL),
+            note="n",
+        )
+
+    lookups = [ToolCall(name="lookup_order", args={"order_id": "BP-1003"})] * 2  # repeated
+    handed = AgentResult(route=Route.NEEDS_APPROVAL, reply="x", tool_calls=lookups)
+    assert actions_taken(case(owner), handed, store) == [
+        "looked up order BP-1003: found",
+        "passed the request to a support agent for approval",
+    ]
+    stranger = AgentResult(route=Route.NOT_FOUND, reply="x", tool_calls=lookups)
+    not_found = ["looked up order BP-1003: no order with that number for this customer"]
+    assert actions_taken(case("someone@example.com"), stranger, store) == not_found
+    assert actions_taken(case(None), stranger, store) == not_found
+    plain = AgentResult(route=Route.POLICY, reply="x", tool_calls=[ToolCall(name="respond")])
+    assert actions_taken(case(owner), plain, store) == []
+
+
+async def test_the_live_judge_sees_the_agents_actions(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = load_store()
+    case = load_cases("tuning")[0]
+    seen: list[str] = []
+
+    async def complete(prompt: str) -> str:
+        seen.append(prompt)
+        return "NO"
+
+    def as_complete(_client: ChatClient) -> Complete:
+        return complete
+
+    monkeypatch.setattr("evals.grounding.as_complete", as_complete)
+    calls = [ToolCall(name="lookup_order", args={"order_id": "BP-0000"})]
+    result = AgentResult(route=Route.NOT_FOUND, reply="Not found.", tool_calls=calls)
+    grounding = Grounding("chat:x", chat=ChatClient(model="x", api_key=FAKE_KEY))
+    assert await grounding.failure(case, result, store) is None
+    assert "- looked up order BP-0000: no order with that number" in seen[0]
 
 
 async def test_judge_verdicts_become_failures() -> None:

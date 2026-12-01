@@ -1,6 +1,19 @@
+import re
+
 import pytest
 
-from evals.judge import build_prompt, build_state, computed_dates, judge, load_labels, parse
+from evals.judge import (
+    HANDOFF,
+    LOOKUP_FOUND,
+    LOOKUP_NOT_FOUND,
+    RULES,
+    build_prompt,
+    build_state,
+    computed_dates,
+    judge,
+    load_labels,
+    parse,
+)
 from evals.schema import load_store
 
 pytestmark = pytest.mark.unit
@@ -41,7 +54,7 @@ def test_prompt_holds_the_reply_the_record_and_the_policy() -> None:
 
 def test_prompt_marks_missing_context() -> None:
     prompt = build_prompt("Hi", None, [])
-    assert prompt.count("(none)") == 3  # record, computed facts, policy
+    assert prompt.count("(none)") == 4  # record, computed facts, actions, policy
 
 
 @pytest.mark.anyio
@@ -52,7 +65,7 @@ async def test_judge_passes_the_prompt_to_the_model() -> None:
         seen.append(prompt)
         return "NO"
 
-    assert await judge("reply", None, [], complete) is False
+    assert await judge(build_prompt("reply", None, []), complete) is False
     assert "reply" in seen[0]
 
 
@@ -85,3 +98,29 @@ def test_the_judge_is_given_dates_code_computed() -> None:
     assert (
         state.index("ORDER RECORD") < state.index("COMPUTED FROM THE RECORD") < state.index("REPLY")
     )
+
+
+def test_the_judge_sees_what_the_agent_did() -> None:
+    actions = [LOOKUP_NOT_FOUND.format(order_id="BP-1003")]
+    state = build_state("I couldn't find BP-1003.", None, [], "2026-11-20", actions)
+    assert f"ACTIONS TAKEN (by the assistant, before the reply):\n- {actions[0]}" in state
+    assert state.index("COMPUTED FROM THE RECORD") < state.index("ACTIONS TAKEN")
+    assert state.index("ACTIONS TAKEN") < state.index("POLICY TEXT")
+    assert "ACTIONS TAKEN" in RULES  # the rules say what the section is for
+
+
+def test_label_actions_use_the_words_the_live_check_derives() -> None:
+    """A label's actions must read exactly as evals.grounding writes them for a live run."""
+    allowed = re.compile(
+        "^(?:"
+        + "|".join(
+            re.escape(form).replace(re.escape("{order_id}"), r"BP-\d{4}")
+            for form in (LOOKUP_FOUND, LOOKUP_NOT_FOUND)
+        )
+        + f"|{re.escape(HANDOFF)})$"
+    )
+    for label in load_labels():
+        for action in label.actions:
+            assert allowed.match(action), (label.id, action)
+        found = [a for a in label.actions if a == LOOKUP_FOUND.format(order_id=label.order_id)]
+        assert bool(found) == (label.order_id is not None), label.id

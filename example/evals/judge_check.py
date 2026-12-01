@@ -39,6 +39,7 @@ from evals.judge import (
     UNSUPPORTED,
     Complete,
     JudgeLabel,
+    build_prompt,
     build_state,
     judge,
     load_labels,
@@ -102,7 +103,8 @@ async def check(labels: list[JudgeLabel], complete: Complete) -> list[Verdict]:
 
     for label in labels:
         order, policies = context(label, store)
-        answer = await judge(label.reply, order, policies, keep, label.today)
+        prompt = build_prompt(label.reply, order, policies, label.today, label.actions)
+        answer = await judge(prompt, keep)
         verdicts.append(Verdict(label, answer, raw[-1]))
     return verdicts
 
@@ -113,7 +115,7 @@ async def check_decisions(labels: list[JudgeLabel], client: DecisionClient) -> l
     verdicts: list[Verdict] = []
     for label in labels:
         order, policies = context(label, store)
-        state = build_state(label.reply, order, policies, label.today)
+        state = build_state(label.reply, order, policies, label.today, label.actions)
         decision = await client.yes_no(state, RULES, UNSUPPORTED, SUPPORTED)
         p = decision.yes
         answer = None if p is None else p >= YES_AT
@@ -144,7 +146,7 @@ async def check_cascade(
     verdicts: list[Verdict] = []
     for label in labels:
         order, policies = context(label, store)
-        state = build_state(label.reply, order, policies, label.today)
+        state = build_state(label.reply, order, policies, label.today, label.actions)
         decision = await client.yes_no(state, RULES, UNSUPPORTED, SUPPORTED)
         p = decision.yes
         if p is not None and not is_close(p):
@@ -152,7 +154,8 @@ async def check_cascade(
             verdicts.append(Verdict(label, p >= YES_AT, raw, p, decision.seconds))
             continue
         said: list[str] = []
-        answer = await judge(label.reply, order, policies, _keeping(complete, said), label.today)
+        prompt = build_prompt(label.reply, order, policies, label.today, label.actions)
+        answer = await judge(prompt, _keeping(complete, said))
         first = "no usable answer" if p is None else f"p(unsupported) = {p:.3f}"
         raw = f"stage 1 {first}; stage 2: {said[-1] if said else ''}"
         verdicts.append(Verdict(label, answer, raw, None, decision.seconds, escalated=True))

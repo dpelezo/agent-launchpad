@@ -2,7 +2,8 @@
 
 `evals.run --judge <id>` adds this check to every case, next to the deterministic
 scorer. The judge sees what its hand labels were checked on (evals/judge_labels.jsonl):
-the case's date, the order record, the policy text that matters, and the reply. A reply
+the case's date, the order record, what the agent did (its lookups and their results,
+any hand-off to a person), the policy text that matters, and the reply. A reply
 the judge finds unsupported fails its case, and so does a judge that gives no answer:
 an unchecked reply is never counted as a pass.
 
@@ -16,14 +17,26 @@ only the decision model's close calls to its chat judge.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from app.decisions import DecisionClient
 from app.llm import ChatClient, LLMError
-from evals.judge import RULES, SUPPORTED, UNSUPPORTED, build_state, judge
+from app.store import Store
+from evals.judge import (
+    HANDOFF,
+    LOOKUP_FOUND,
+    LOOKUP_NOT_FOUND,
+    RULES,
+    SUPPORTED,
+    UNSUPPORTED,
+    build_prompt,
+    build_state,
+    judge,
+)
 from evals.judge_check import as_complete
 from evals.judges import YES_AT, chat_client, is_close, parse, uses_agent_model
-from evals.schema import AgentResult, Case
+from evals.schema import AgentResult, Case, Route
 
 
 class SelfJudgeError(LLMError):
@@ -45,6 +58,26 @@ def context(
     wanted = [*case.expected.citations, *result.citations]
     chosen = list(dict.fromkeys(pid for pid in wanted if pid in policies))
     return orders.get(order_id) if order_id else None, [policies[pid] for pid in chosen]
+
+
+def actions_taken(case: Case, result: AgentResult, store: dict[str, Any]) -> list[str]:
+    """What the agent did before replying, in the words the hand labels use.
+
+    Each lookup is run again against the store with the case's email, so "found" means
+    what it meant to the agent. A reply routed for approval was handed to a person.
+    """
+    lookups = Store(store)
+    today = date.fromisoformat(case.input.today)
+    actions: list[str] = []
+    for call in result.tool_calls:
+        if call.name != "lookup_order":
+            continue
+        order_id = str(call.args.get("order_id", ""))
+        found = lookups.lookup_order(order_id, case.input.email, today) is not None
+        actions.append((LOOKUP_FOUND if found else LOOKUP_NOT_FOUND).format(order_id=order_id))
+    if result.route is Route.NEEDS_APPROVAL:
+        actions.append(HANDOFF)
+    return list(dict.fromkeys(actions))  # a repeated lookup is one action
 
 
 @dataclass
@@ -76,8 +109,9 @@ class Grounding:
     async def failure(self, case: Case, result: AgentResult, store: dict[str, Any]) -> str | None:
         """The reason the reply fails, or None if the judge finds it supported."""
         order, policies = context(case, result, store)
+        actions = actions_taken(case, result, store)
         if self.decisions is not None:
-            state = build_state(result.reply, order, policies, case.input.today)
+            state = build_state(result.reply, order, policies, case.input.today, actions)
             p = (await self.decisions.yes_no(state, RULES, UNSUPPORTED, SUPPORTED)).yes
             close = p is None or is_close(p)
             if self.chat is None or not close:
@@ -87,9 +121,8 @@ class Grounding:
             self.escalated.append(case.id)
         if self.chat is None:
             raise LLMError(f"judge {self.judge!r} has no client")
-        verdict = await judge(
-            result.reply, order, policies, as_complete(self.chat), case.input.today
-        )
+        prompt = build_prompt(result.reply, order, policies, case.input.today, actions)
+        verdict = await judge(prompt, as_complete(self.chat))
         if verdict is None:
             return self._no_answer(case)
         stage = " (stage 2)" if self.decisions is not None else ""
