@@ -1,6 +1,6 @@
 # 0004: A cascade judge: a decision model first, a chat model for its close calls
 
-- **Status:** accepted (2026-11-30)
+- **Status:** accepted (2026-11-30). Amended 2026-11-30: the example's default judge, with a known caveat (see below)
 - **Date:** 2026-11-30
 - **Builds on:** [ADR 0003](0003-the-judge-is-chosen-by-measurement.md), decision 5 ("Not decided yet: a cascade")
 - **Evidence:** results PRs #45, #60, #62, and the "The judge" section of `example/evals/results/README.md`
@@ -66,6 +66,23 @@ The cascade is qualified **as a unit**, the same way as any judge:
   Until then, live runs keep `judge: none`, as decided in #47.
 - **Labels still come first.** If stage 2 shows a new kind of miss, new labels are written before any prompt change, as AGENTS.md requires.
 - **What this doesn't fix:** a judge that is confidently wrong. Stage 1 never sends a confident miss to stage 2. That's why the cascade must still pass every label on three runs.
+
+## Amendment (2026-11-30): the example's default judge, with a known caveat
+
+**Measured on 44 labels** (#65, #66, results in #67):
+- Microsoft passes alone with 6 close calls, Jev falls to 42/44, and Haiku passes alone. So the cascade is `cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5`.
+- On 3 runs, the cascade scored **44, 44, 43 (131/132)**. It sent the same 6 labels to Haiku each run and left no close calls. It costs about **$0.08 per 1,000 replies**, against $0.28 for Haiku on every reply.
+- Its one miss was **J37** on run 3. Haiku judged that sentence ("there's nothing for a support agent to review") six times across both judges. It called it unsupported four times and "borderline but reasonable" twice.
+
+**This misses bar 1 of ADR 0003** (every label right on every run) by one verdict, on one label that careful readers disagree on.
+
+**Decision, by the owner:** J37 stays as labelled, and this cascade becomes the **example's** default judge, with the caveat stated wherever the default appears. What this means:
+- **Our default is a worked example, not a recommendation for your agent.** A judge is only as good as it is on your replies. A generated project should screen and confirm its own judges with judge-check, on its own labels.
+- **Known caveat:** on replies that draw an inference from a policy instead of stating it, such as J37, the judge can go either way between runs. Read a judge failure on that kind of sentence before you trust it.
+- **Bar 1 is unchanged** for every other choice. This exception covers this default only, and it's written down here, not implied.
+- **Host pins:** Microsoft is pinned to Azure (`DECISIONS_EXTRA_BODY`). Haiku answered from one host, "Claude Platform on AWS", and `JUDGE_CHAT_EXTRA_BODY` can pin it.
+
+**Next:** re-run the judged held-out with this default, as step 4 above says.
 
 ## Alternatives considered
 

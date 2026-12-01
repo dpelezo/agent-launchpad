@@ -52,11 +52,10 @@ from evals.stats import share, wilson
 # label and was cut off before saying YES or NO.
 JUDGE_MAX_TOKENS = 2048
 RAW_SHOWN = 300  # characters of a disagreeing answer printed in the log
-# The judge checked when --judge is left out: the only one at 36/36 on all three runs (before
-# J37-J42 were added; it needs the 42-label check again).
-# It is not the default for live runs: it has close calls, so under ADR 0003 no judge
-# qualifies as default yet, and live runs use the deterministic checks alone.
-DEFAULT_JUDGE = "microsoft/microsoft-decision-1.1"
+# The example's default judge (ADR 0004, amended): 131/132 on the 44 labels over three runs,
+# missing J37 once. It was chosen for this example's replies; a project picks its own by
+# running judge-check on its own labels.
+DEFAULT_JUDGE = "cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5"
 MISSED_SHOWN = 6  # label ids listed per judge in the comparison table
 
 
