@@ -23,6 +23,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | T13 + BP-1010, T11 tightened | baseline (rules, no model) | none | 8/13 (61.5%, 95% CI 35.5%-82.3%) | not run | 0 | New T13 (status of an unshipped order; don't volunteer cancel or change options) passes on the baseline, which never volunteers anything. T11 gains must_not for the J37 sentence. |
 | 2026-11-30 | main (#70), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 9/13 pass^3 (69.2%, 95% CI 42.4%-87.3%); runs 10, 9, 10 | not run | 82,249 | Before #71. T13 volunteered change options on every run, T11 added uncited return terms, T03 claimed exchanges, T08 named a refund method. |
 | 2026-11-30 | #71, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | **11/13 pass^3 (84.6%, 95% CI 57.8%-95.7%)**; runs 12, 13, 11 | not run | 83,583 | Fixed T03, T13; broke none (paired p = 0.50, could be noise). The J37 sentence went from 3 of 39 replies to 0. |
+| 2026-11-30 | #71 re-scored on tightened T12/T13 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 10/13 pass^3 (76.9%, 95% CI 49.7%-91.8%); runs 12, 13, 10 | not run | 0 (recorded replies) | The same replies as the #71 row, replayed in recorded order. Against the old cases the replay reproduces 12, 13, 11 exactly. T13 run 3 now fails on "can still be cancelled" and "address changed". No T12 reply had the J37 sentence. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
