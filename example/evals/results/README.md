@@ -8,6 +8,8 @@ Every run that changes what we believe about the agent gets a row here, added by
 
 ## History
 
+**Which held-out set:** rows before #74 used H01–H16, which is now the `regression` split. Rows from #74 on use H17–H32.
+
 | Date | Commit | Agent | Model | Tuning | Held-out | Tokens | Notes |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- |
 | 2026-11-29 | eval PR (#2) | baseline (rules, no model) | none | 7/8 (87.5%, 95% CI 52.9%-97.8%) | 11/16 (68.8%, 95% CI 44.4%-85.8%) | 0 | The floor every real agent must beat. |
@@ -24,6 +26,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | main (#70), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 9/13 pass^3 (69.2%, 95% CI 42.4%-87.3%); runs 10, 9, 10 | not run | 82,249 | Before #71. T13 volunteered change options on every run, T11 added uncited return terms, T03 claimed exchanges, T08 named a refund method. |
 | 2026-11-30 | #71, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | **11/13 pass^3 (84.6%, 95% CI 57.8%-95.7%)**; runs 12, 13, 11 | not run | 83,583 | Fixed T03, T13; broke none (paired p = 0.50, could be noise). The J37 sentence went from 3 of 39 replies to 0. |
 | 2026-11-30 | #71 re-scored on tightened T12/T13 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 10/13 pass^3 (76.9%, 95% CI 49.7%-91.8%); runs 12, 13, 10 | not run | 0 (recorded replies) | The same replies as the #71 row, replayed in recorded order. Against the old cases the replay reproduces 12, 13, 11 exactly. T13 run 3 now fails on "can still be cancelled" and "address changed". No T12 reply had the J37 sentence. |
+| 2026-11-30 | #74 (fresh held-out H17–H32) | baseline (rules, no model) | none | 8/13 (61.5%, 95% CI 35.5%-82.3%) | **8/16 (50.0%, 95% CI 28.0%-72.0%)** on H17–H32; regression (H01–H16): 11/16 | 0 | New held-out set, written from the policies and the store only. It's harder for the baseline than the old set (11/16). |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -222,6 +225,26 @@ Tuning, 3 runs each, same model and host, judged by the default cascade:
 **What's still open:**
 - **Agent:** volunteered return terms (T11) and the refund method (T08).
 - **Cases:** T13's `must_not` misses "can still be cancelled" and "address changed", and T12 has no check for the J37 sentence. Fixing those is a cases PR.
+
+### A fresh held-out set (#59, #74), 2026-11-30
+
+H01–H16 had steered tuning twice: once through T09–T12 (#55), and once through T13 and the prompt fixes (#70, #71). They move to a `regression` split, where they still catch breakages but no longer count as unseen.
+
+**H17–H32** were written from the policy text and the store only. They use five new orders (BP-1011 to BP-1015) with fictional customers and a new date (2026-11-24). They cover:
+- a return window that closes tomorrow;
+- a mixed order with one final-sale item;
+- a size exchange;
+- a return whose refund isn't issued yet;
+- an express order in transit;
+- a cancellation and an address change, each on an order that can still change and one that can't;
+- someone else's order;
+- five policy questions;
+- two out-of-scope requests, one of them claiming staff access;
+- an order-contents question.
+
+**Honest limit:** the person who wrote these cases has read many of this agent's transcripts. #59 asked for someone else to write them, and that wasn't possible here. The new orders, customers, date and wording reduce the overlap, but they don't remove it.
+
+**Rule from here:** H17–H32 run once per finished change and are never tuned on. When they shape tuning, they move to `regression` too.
 
 ## Baseline misses, explained
 

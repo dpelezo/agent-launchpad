@@ -25,7 +25,7 @@ agent-launchpad is an eval-first agent starter. Its promise is **confidence you 
 - Model calls go through one client per API shape: `app/llm.py` for OpenAI-compatible chat, `app/decisions.py` for decision models (ADR 0003). No provider SDK or hard-coded model name in agent code.
 - The judge is a default like any other: change it only with a judge-check run that supports it, and write new hand labels before changing the judge's prompt, never after (ADR 0003).
 - Unit tests never call a live model or the network. Use recorded replies. Live calls belong in the eval, which runs only on demand.
-- Keep the eval honest: never change an eval case, an expected answer or a scorer in the same pull request as the code it measures. Held-out cases are never used for tuning.
+- Keep the eval honest: never change an eval case, an expected answer or a scorer in the same pull request as the code it measures. Held-out cases are never used for tuning. Once a held-out set has shaped what you tune on, move it to the regression split and write a fresh held-out set (#59).
 - `example/data/store.json` is the fictional store the eval is scored against: it is eval ground truth too, and changes only in an eval pull request.
 - The baseline in `example/evals/baseline.py` takes its keywords from the policy titles only. Never add a keyword because a case failed: that tunes the floor against the test.
 - Workflows that call a paid model run only on demand (`workflow_dispatch`), never on push or pull requests, and each has a token budget.

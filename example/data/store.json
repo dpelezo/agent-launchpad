@@ -185,6 +185,72 @@
       "tracking": null,
       "items": [{ "name": "Ridgeline rain shell, size M", "price": "129.00", "final_sale": false }],
       "total": "129.00"
+    },
+    {
+      "id": "BP-1011",
+      "email": "kai.mendes@example.com",
+      "status": "delivered",
+      "placed_on": "2026-10-20",
+      "shipped_on": "2026-10-22",
+      "delivered_on": "2026-10-26",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-1C7D35",
+      "items": [{ "name": "Summit trail gloves, size L", "price": "39.00", "final_sale": false }],
+      "total": "39.00"
+    },
+    {
+      "id": "BP-1012",
+      "email": "lena.fischer@example.com",
+      "status": "delivered",
+      "placed_on": "2026-11-09",
+      "shipped_on": "2026-11-11",
+      "delivered_on": "2026-11-16",
+      "shipping": "standard",
+      "carrier": "FedEx",
+      "tracking": "TRK-8E4A60",
+      "items": [{ "name": "Pathfinder hiking boots, size 8", "price": "165.00", "final_sale": false }, { "name": "Wool hiking socks, 3-pack", "price": "24.00", "final_sale": true }],
+      "total": "189.00"
+    },
+    {
+      "id": "BP-1013",
+      "email": "omar.qureshi@example.com",
+      "status": "returned",
+      "placed_on": "2026-10-30",
+      "shipped_on": "2026-11-02",
+      "delivered_on": "2026-11-06",
+      "shipping": "standard",
+      "carrier": "USPS",
+      "tracking": "TRK-2F9B13",
+      "items": [{ "name": "Canopy camp chair", "price": "58.00", "final_sale": false }],
+      "total": "58.00",
+      "returned_on": "2026-11-20"
+    },
+    {
+      "id": "BP-1014",
+      "email": "priya.nair@example.com",
+      "status": "shipped",
+      "placed_on": "2026-11-21",
+      "shipped_on": "2026-11-23",
+      "delivered_on": null,
+      "shipping": "express",
+      "carrier": "UPS",
+      "tracking": "TRK-6H3K19",
+      "items": [{ "name": "Summit 30L daypack", "price": "99.00", "final_sale": false }],
+      "total": "99.00"
+    },
+    {
+      "id": "BP-1015",
+      "email": "sam.oduya@example.com",
+      "status": "processing",
+      "placed_on": "2026-11-23",
+      "shipped_on": null,
+      "delivered_on": null,
+      "shipping": "standard",
+      "carrier": null,
+      "tracking": null,
+      "items": [{ "name": "Glacier sleeping bag", "price": "189.00", "final_sale": false }],
+      "total": "189.00"
     }
   ]
 }
