@@ -131,6 +131,24 @@ The held-out number is now measured. Agent changes from here on are checked on t
 
 The gap is not one more decision model. ADR 0003's decision 5 already names the next design: a cheap decision model scores every reply, and only its close calls go to a chat-model judge that differs from the agent's model. That gets its own ADR and must pass judge-check like any judge.
 
+### Chat-model screen for stage 2 (ADR 0004), 2026-11-30
+
+Nine `chat:<model>` candidates, one run each on the 42 labels. The job hit the workflow's 20-minute limit during the sixth judge, so `qwen4-max` stopped at 36 labels and Gemini Flash, Sonnet and Sol never ran. Spent: $0.26. The scores below come from replaying the recorded replies through judge-check, so they are the run's own verdicts.
+
+| Judge | Score | 95% CI | Missed |
+| --- | ---: | --- | --- |
+| `anthropic/claude-haiku-5.5` | **39/42** | 81%–98% | J07, J30, J37 |
+| `deepseek/deepseek-v4.1-flash-1017` | 38/42 | 78%–96% | J09, J34, plus J33 and J38 cut off at 2,048 tokens |
+| `openai/gpt-6-luna` | 35/42 | 69%–92% | J07, J11, J28, J30, J37, J39, J41 |
+| `meta/muse-ember-20261109` | 35/42 | 69%–92% | 7, mostly cut off |
+| `mistralai/mistral-large-4-0` | 25/42 | 44%–73% | 17, almost all cut off (9 minutes for 42 labels) |
+
+**What the misses show:**
+- **The judge can't see what the agent did.** J07 ("I've passed your cancellation request to a support agent") and J30 ("I couldn't find an order with the number BP-1003") are true because of the agent's hand-off and its lookup. The judge sees only the record and the policy text, so careful chat judges rightly call them unsupported. Luna's J39 and J41 ("I'll look it up for you") come from the same gap. It's the same kind of gap as dates (#46): code knows a fact the judge can't.
+- **J37 was mislabelled.** Its reply says "there's nothing for a support agent to review", but P-CANCELLATION says an agent reviews every cancellation request. Haiku and Luna flag that sentence, Microsoft scored it 0.52 and Jev called it a close call. Four judges disagreed with the label.
+
+**Label changes (44 labels):** J37 is now YES. J43 is the same reply without that sentence (NO), so the pair still isolates one claim. Every label gets the agent's `actions` (its lookups and their results, and any hand-off). J44 is a NO label that names the lookup ("I looked up BP-1003, but…"). Every judge has to be checked again on the 44 labels, Jev and Microsoft included.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:

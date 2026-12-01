@@ -56,6 +56,9 @@ class JudgeLabel(BaseModel):
     reply: str
     order_id: str | None = None
     policy_ids: list[str] = []
+    # What the agent did before writing the reply (its lookups and their results, a
+    # hand-off to a person), in the words evals.grounding derives from a live run.
+    actions: list[str] = []
     unsupported: bool
     # The day the reply is written, as in the eval cases, so relative dates can be checked.
     today: str = JUDGE_TODAY
