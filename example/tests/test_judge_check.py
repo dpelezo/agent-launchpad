@@ -81,8 +81,9 @@ def test_main_exits_zero_when_all_agree(
 
     assert judge_check.main(["--judge", "glm", "--runs", "2"]) == 0
     out = capsys.readouterr().out
-    assert "run 1/2: judge agreed with 42/42" in out
-    assert "run 2/2: judge agreed with 42/42" in out
+    n = len(load_labels())
+    assert f"run 1/2: judge agreed with {n}/{n}" in out
+    assert f"run 2/2: judge agreed with {n}/{n}" in out
 
 
 async def test_a_reply_cut_off_at_the_limit_is_reported_as_such() -> None:

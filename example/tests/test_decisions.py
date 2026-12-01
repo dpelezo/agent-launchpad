@@ -177,10 +177,11 @@ def test_main_with_a_decision_judge_reports_latency_and_cost(
     assert judge_check.main(["--judge", "typesafe/jev-1.14", "--runs", "2"]) == 0
     out = capsys.readouterr().out
     assert "judge: typesafe/jev-1.14" in out
-    assert "run 2/2: judge agreed with 42/42" in out
+    n = len(labels)
+    assert f"run 2/2: judge agreed with {n}/{n}" in out
     assert "no close calls" in out
     assert "latency: median" in out
-    assert '"cost_usd": 0.0084' in out
+    assert f'"cost_usd": {2 * n * 0.0001:.4f}' in out
 
 
 def test_decisions_cli_needs_list(capsys: pytest.CaptureFixture[str]) -> None:
@@ -222,8 +223,10 @@ def test_screening_several_judges_makes_one_table(
 
     assert code == 0  # a screen reports failures in the table; it only fails if nothing ran
     rows = [line for line in out.splitlines() if line.startswith("| ")][2:]
-    assert rows[0].startswith("| good/judge | pass | 42/42 | 92%-100% |")
-    assert "| bad/judge | fail | 0/42 | 0%-8% | J01, J02, J03, J04, J05, J06 +36 more |" in out
+    n = len(load_labels())
+    assert rows[0].startswith(f"| good/judge | pass | {n}/{n} | 92%-100% |")
+    missed = f"| bad/judge | fail | 0/{n} | 0%-8% | J01, J02, J03, J04, J05, J06 +{n - 6} more |"
+    assert missed in out
     assert "| broken/model | fail | - | - | broken/model: HTTP 400" in out
     assert "$0.01" in rows[0]  # $0.00001 per call is $0.01 per 1,000 judgments
     assert "Judge comparison (1 run(s) per judge)" in summary.read_text()
@@ -232,19 +235,21 @@ def test_screening_several_judges_makes_one_table(
 def test_the_budget_is_shared_across_judges(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    n = len(load_labels())
     transport = _screen_server(load_labels())
 
     def fake_from_env(model: str) -> DecisionClient:
         return DecisionClient(model=model, api_key=FAKE_KEY, transport=transport)
 
     monkeypatch.setattr(judge_check.DecisionClient, "from_env", staticmethod(fake_from_env))
-    monkeypatch.setenv("LLM_TOKEN_BUDGET", "4500")  # 45 calls at 100 tokens: one judge and a bit
+    # 100 tokens a call: enough for one judge and a few calls of the next
+    monkeypatch.setenv("LLM_TOKEN_BUDGET", str((n + 3) * 100))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
 
     judge_check.main(["--judge", "first/judge,second/judge,third/judge"])
     out = capsys.readouterr().out
 
-    assert "| first/judge | pass | 42/42 | 92%-100% |" in out
+    assert f"| first/judge | pass | {n}/{n} | 92%-100% |" in out
     assert "| second/judge | fail | - | - | budget spent |" in out
     assert "third/judge" not in out.split("stopping:")[1].split("|")[0]
     assert "third/judge |" not in out
