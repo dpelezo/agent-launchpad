@@ -84,5 +84,5 @@ def test_runner_reports_and_writes_results(
     main(["--split", "tuning", "--out", str(out)])
     printed = capsys.readouterr().out
     assert "agent: baseline  split: tuning  runs: 1  judge: none  tokens: 0" in printed
-    assert "passed 8/13" in printed
+    assert "passed 8/16" in printed
     assert out.exists()

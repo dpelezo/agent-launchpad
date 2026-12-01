@@ -17,8 +17,9 @@ def test_case_ids_are_unique_and_splits_dont_overlap() -> None:
     assert len(ids) == sum(len(load_cases(split)) for split in SPLITS)
 
 
-def test_most_cases_are_held_out() -> None:
-    assert len(load_cases("heldout")) > len(load_cases("tuning"))
+def test_held_out_is_never_smaller_than_tuning() -> None:
+    """Tuning must not outgrow the unseen cases that check it (#76: equal is the limit)."""
+    assert len(load_cases("heldout")) >= len(load_cases("tuning"))
 
 
 def test_every_cited_id_exists_in_the_store() -> None:

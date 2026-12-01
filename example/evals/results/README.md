@@ -29,6 +29,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | #74 (fresh held-out H17–H32) | baseline (rules, no model) | none | 8/13 (61.5%, 95% CI 35.5%-82.3%) | **8/16 (50.0%, 95% CI 28.0%-72.0%)** on H17–H32; regression (H01–H16): 11/16 | 0 | New held-out set, written from the policies and the store only. It's harder for the baseline than the old set (11/16). |
 | 2026-11-30 | after #74, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | not run | **13/16 pass^3 (81.2%, 95% CI 57.0%-93.4%)** on H17–H32 (first run); runs 16, 14, 15 | 105,559 | First look at the fresh set. Every deterministic check passed; the 3 failures are judge findings (2 agent misses, 1 borderline). |
 | 2026-11-30 | after #74, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | not run | regression (H01–H16): 14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%); runs 16, 14, 15 | 107,335 | Compared with #69 on the same cases: fixed H01, H13; broke H09 (paired p = 1.0). |
+| 2026-12-01 | T14–T16 + BP-1016 | baseline (rules, no model) | none | 8/16 (50.0%, 95% CI 28.0%-72.0%) | 8/16 on H17–H32; regression 11/16 | 0 | Tuning cases for #75's three agent misses: no volunteered return or exchange options when cancelling (T14), no invented store tools (T15), no claim that a closed refund window is still open (T16). The baseline fails all three. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
