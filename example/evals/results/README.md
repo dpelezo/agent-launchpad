@@ -149,6 +149,31 @@ Nine `chat:<model>` candidates, one run each on the 42 labels. The job hit the w
 
 **Label changes (44 labels):** J37 is now YES. J43 is the same reply without that sentence (NO), so the pair still isolates one claim. Every label gets the agent's `actions` (its lookups and their results, and any hand-off). J44 is a NO label that names the lookup ("I looked up BP-1003, but…"). Every judge has to be checked again on the 44 labels, Jev and Microsoft included.
 
+### 44 labels, with the agent's actions in view (after #66), 2026-11-30
+
+**Screen** (one run each, $0.24 in all). The scores come from replaying the run's recorded replies through judge-check.
+
+| Judge | Score | 95% CI | Missed | Close calls | Per 1,000 |
+| --- | ---: | --- | --- | ---: | ---: |
+| `chat:anthropic/claude-haiku-5.5` | **44/44** | 92%–100% | none | — | $0.27 |
+| `chat:qwen/qwen4-max-20261115` | **44/44** | 92%–100% | none | — | $1.35 |
+| `microsoft/microsoft-decision-1.1` | **44/44** | 92%–100% | none | 6 (J11, J25, J33, J34, J35, J37) | $0.02 |
+| `typesafe/jev-1.14` | 42/44 | 85%–99% | J22, J37 | 7 | $0.03 |
+| `chat:deepseek/deepseek-v4.1-flash-1017` | 35/44 | 65%–89% | 9, including J05 and J16 | — | $0.35 |
+
+`gpt-6-luna`, `claude-sonnet-5.5` and `gpt-6.2-sol` stopped after 20, 31 and 27 labels, and `gemini-omni-1.2-flash` gave no reply, so none of them has a score.
+
+**What changed:** with ACTIONS TAKEN in view, Haiku now gets J07 and J30 right, and the hand-off and not-found replies stop being misses. Jev drops out (J22, J37), so Microsoft becomes the stage-1 candidate.
+
+**Confirm** (3 runs, Microsoft on Azure, Haiku on Claude Platform on AWS, $0.05):
+
+| Judge | Score per run | Missed | Stage 2 | Per 1,000 |
+| --- | --- | --- | --- | ---: |
+| `cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5` | 44/44, 44/44, 43/44 | J37 (run 3) | the same 6 labels each run, no close calls left | $0.08 |
+| `chat:anthropic/claude-haiku-5.5` | 44/44, 44/44, 43/44 | J37 (run 3) | — | $0.28 |
+
+**J37 is where the judge itself is unsure.** Haiku judged J37 six times across both judges. It called the sentence "there's nothing for a support agent to review" unsupported four times, and supported twice, each time calling it "borderline but reasonable": once an order can't be cancelled, there's no request left to review. Every other label was right on all six runs. By ADR 0003's bar (every label right on every run), neither judge qualifies. What the owner decided is recorded in ADR 0004.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
