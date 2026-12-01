@@ -35,7 +35,11 @@ Paid runs normally happen on GitHub, started by hand: **Actions → eval → Run
 
 ### Choosing a judge for your agent
 
-No judge is the default. Live runs are scored by the deterministic checks alone unless you name a judge, because a judge is only as good as it is on *your* replies. Our pick failed once the labels looked like real agent replies ([results](evals/results/README.md#the-judge)). Choose yours by measurement, the way [ADR 0003](../docs/adr/0003-the-judge-is-chosen-by-measurement.md) does:
+**The example's default judge is `cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5`**. Microsoft's decision model scores every reply, and Claude Haiku 5.5 decides only the ~14% that are close calls ([ADR 0004](../docs/adr/0004-a-cascade-judge-for-close-calls.md)). On 44 hand labels it scored 131/132 over three runs, for about $0.08 per 1,000 replies.
+
+**Known caveat:** its one miss was a reply that drew an inference from a policy instead of stating it (J37: "there's nothing for a support agent to review"), and the judge can go either way on that kind of sentence. Read a judge failure on such a reply before you trust it.
+
+That default was measured on this example's replies, not yours. A judge is only as good as it is on *your* agent's replies, so you're free, and encouraged, to pick your own. Use ours, with the caveat above, until you have. Choose yours by measurement, the way [ADR 0003](../docs/adr/0003-the-judge-is-chosen-by-measurement.md) does:
 
 1. **Write hand labels from your own agent's replies** in [`evals/judge_labels.jsonl`](evals/judge_labels.jsonl). Each label is a reply, the order and policies it should be checked against, and whether it states anything they don't support (`unsupported`: true or false). Label each claim against the record, never from a judge's answer. Pair a real reply with a one-detail edit of it, so a judge has to catch that one detail.
 2. **Screen every candidate once.** List the decision models with `uv run python -m app.decisions --list`, then run `judge-check` with a comma list and `runs` = 1. A miss rules a judge out.

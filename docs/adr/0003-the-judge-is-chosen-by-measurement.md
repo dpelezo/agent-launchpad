@@ -93,3 +93,5 @@ So no judge model fails here alone: we were asking for arithmetic, a job for cod
 - The selection rule above still applies: screen every candidate on the 36 labels, confirm the ones that pass with three runs, then pick by the rule.
 
 **Outcome, 2026-11-30.** Given the computed dates, `microsoft/microsoft-decision-1.1` was the only judge to screen 36/36. It confirmed 36/36 on all three runs, pinned to Azure. It qualifies, but it made close calls on J11, J25, J30, J33, J34 and J35, so under rule 3 it can't be the default. We kept the rule rather than bend it for the first judge to pass. Live runs now use no judge by default (`judge: none` in the eval workflow). The cascade in decision 5, where a second judge handles the close calls, is the way to a default and gets its own record.
+
+**Update, 2026-11-30.** The example now has a default judge: the cascade in [ADR 0004](0004-a-cascade-judge-for-close-calls.md), which scored 131/132 on 44 labels. The owner accepted that one miss as a stated caveat, for this example only. Every other choice still has to meet bar 1.

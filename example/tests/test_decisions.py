@@ -303,4 +303,6 @@ def test_the_pin_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_the_default_judge_is_the_measured_one() -> None:
-    assert judge_check.DEFAULT_JUDGE == "microsoft/microsoft-decision-1.1"
+    assert judge_check.DEFAULT_JUDGE == (
+        "cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5"
+    )
