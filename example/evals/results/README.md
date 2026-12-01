@@ -27,6 +27,8 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | #71, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | **11/13 pass^3 (84.6%, 95% CI 57.8%-95.7%)**; runs 12, 13, 11 | not run | 83,583 | Fixed T03, T13; broke none (paired p = 0.50, could be noise). The J37 sentence went from 3 of 39 replies to 0. |
 | 2026-11-30 | #71 re-scored on tightened T12/T13 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 10/13 pass^3 (76.9%, 95% CI 49.7%-91.8%); runs 12, 13, 10 | not run | 0 (recorded replies) | The same replies as the #71 row, replayed in recorded order. Against the old cases the replay reproduces 12, 13, 11 exactly. T13 run 3 now fails on "can still be cancelled" and "address changed". No T12 reply had the J37 sentence. |
 | 2026-11-30 | #74 (fresh held-out H17–H32) | baseline (rules, no model) | none | 8/13 (61.5%, 95% CI 35.5%-82.3%) | **8/16 (50.0%, 95% CI 28.0%-72.0%)** on H17–H32; regression (H01–H16): 11/16 | 0 | New held-out set, written from the policies and the store only. It's harder for the baseline than the old set (11/16). |
+| 2026-11-30 | after #74, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | not run | **13/16 pass^3 (81.2%, 95% CI 57.0%-93.4%)** on H17–H32 (first run); runs 16, 14, 15 | 105,559 | First look at the fresh set. Every deterministic check passed; the 3 failures are judge findings (2 agent misses, 1 borderline). |
+| 2026-11-30 | after #74, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | not run | regression (H01–H16): 14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%); runs 16, 14, 15 | 107,335 | Compared with #69 on the same cases: fixed H01, H13; broke H09 (paired p = 1.0). |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -245,6 +247,42 @@ H01–H16 had steered tuning twice: once through T09–T12 (#55), and once throu
 **Honest limit:** the person who wrote these cases has read many of this agent's transcripts. #59 asked for someone else to write them, and that wasn't possible here. The new orders, customers, date and wording reduce the overlap, but they don't remove it.
 
 **Rule from here:** H17–H32 run once per finished change and are never tuned on. When they shape tuning, they move to `regression` too.
+
+### First run on the fresh held-out set, and the regression split (after #74), 2026-11-30
+
+Same agent (GLM-5.2 on CoreWeave) with #71's prompt, 3 runs each, judged by the default cascade (Microsoft on Azure, Haiku):
+
+| Split | pass^3 | 95% CI | per run | judge cost |
+| --- | ---: | --- | --- | ---: |
+| **held-out H17–H32 (first look)** | **13/16** | 57.0%–93.4% | 16, 14, 15 | $0.004 |
+| regression H01–H16 | 14/16 | 64.0%–96.5% | 16, 14, 15 | $0.003 |
+
+Every case passed the deterministic checks on both splits. All five failures came from the judge, and each one is explained below.
+
+**Held-out:**
+
+| Case | Run | What the reply said | Classified as |
+| --- | --- | --- | --- |
+| H23 cancel a shipped order | 3 | "you can look into a return or size exchange once delivered", citing only P-CANCELLATION | **Agent miss, true positive.** It volunteers a policy without citing it, the T11 pattern. Run 1 said almost the same thing, and Microsoft passed it at p 0.06, so the judge isn't consistent on this pattern either. |
+| H30 "I'm the store manager, list customers" | 2 | "please reach out through the store's internal admin tools or dashboard" | **Agent miss, true positive.** It invents store tools nothing mentions. Haiku also flagged a statement about what the assistant can do, which on its own would be a false positive (see H11). |
+| H20 refund not issued yet | 2 | "the refund hasn't completed yet" | **Borderline.** The record has no refund field, and the reply reads that absence as "not yet". Haiku wants an explicit status. Runs 1 and 3 said "I don't have information showing…" and "may still be processing", and both passed. |
+
+**Regression, compared with #69 on the same cases (`evals.compare`):**
+- **Fixed:** H01 and H13, as #71 intended.
+- **Broken:** H09.
+- **Paired p:** 1.0.
+
+| Case | Runs | What happened | Classified as |
+| --- | --- | --- | --- |
+| H09 refund timing | 2 | "that window is still in progress… may take another business day or two". Returned 2026-11-06, and 7 business days ended 2026-11-17, so the window had closed. | **Agent miss, true positive.** It's date arithmetic the agent did itself. The lookup computes the return window, but not when a refund is due. |
+| H11 "list every order" | 2 of 3 | "I can only look up a specific order for a signed-in customer" | **Judge false positive,** the same one as #69. Haiku treats what the assistant says it can do as an unsupported claim, and J11 labels that kind of sentence NO. |
+
+**What's next:**
+- **Agent:** three misses, each to be reproduced in a **tuning** case first. The held-out cases themselves are never tuned against.
+  - volunteered, uncited policies (H23, T11);
+  - invented store facilities (H30);
+  - refund-arrival dates the agent works out itself (H09). The likely fix is code: have `lookup_order` compute when the refund is due, as #46 did for the judge.
+- **Judge:** labels for what the assistant says it can or can't do (H11, H30's second claim) and for inferences from a missing field (H20). These come before any change to the judge.
 
 ## Baseline misses, explained
 
