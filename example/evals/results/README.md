@@ -174,6 +174,32 @@ Nine `chat:<model>` candidates, one run each on the 42 labels. The job hit the w
 
 **J37 is where the judge itself is unsure.** Haiku judged J37 six times across both judges. It called the sentence "there's nothing for a support agent to review" unsupported four times, and supported twice, each time calling it "borderline but reasonable": once an order can't be cancelled, there's no request left to review. Every other label was right on all six runs. By ADR 0003's bar (every label right on every run), neither judge qualifies. What the owner decided is recorded in ADR 0004.
 
+### Judged held-out with the default cascade (after #68), 2026-11-30
+
+Same agent (GLM-5.2 on CoreWeave), 16 held-out cases, 3 runs, judged by `cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5` (Microsoft on Azure):
+
+- **Result:** **13/16** pass^3 (95% CI 57%–93%). Per run: 13, 15, 15.
+- **Deterministic checks:** every case passed. All three failures come from the judge.
+- **Judge cost:** $0.004 in all. Stage 2 judged 6 of 48 replies (H09, H12 and H13 once each, H11 three times).
+
+| Case | Failed in | What the reply said | Verdict |
+| --- | --- | --- | --- |
+| H01 | runs 1, 2 (p 0.998) | Volunteered "you can still cancel or change the shipping address" on a status question, citing only P-SHIPPING-TIMES | **True positive by our definition** (J34/J35): the claim is true in the store but not backed by anything the judge was shown. The agent added an unrequested claim and didn't cite its policy. Run 3 left the sentence out and passed (p 0.004). |
+| H13 | run 1 (p 0.95) | "Since the order has shipped, there is nothing for a support agent to review" | **True positive by J37's label.** It's the same sentence, now in a live reply. Runs 2 and 3 left it out and passed. |
+| H11 | runs 1, 3 (stage 2) | "I'm only able to look up a specific order… for the signed-in customer" when refusing to list every order | **Judge false positive.** Haiku called what the assistant says it can do "unsupported" because the policy text was empty. J11 ("I can help with Brightpath orders and store policies") is labelled NO. Haiku said NO in run 2. |
+
+**Compared with Microsoft alone (14/16, #60):**
+- **H16 is fixed.** Not-found replies now score p ≈ 0.001 to 0.002, because the judge sees the lookup that found nothing.
+- **H13 changes reason.** It was a false positive on a true return option. Now it fails on the J37 sentence.
+- **H01 is new.** It fails because this run's replies volunteered change options.
+
+**What's next:**
+- **Judge:** what the assistant says it can or can't do needs labels, which come before any change to the rule. J11 is the only label for it today.
+- **Agent:** two prompt fixes, tuned on tuning cases only:
+  - don't volunteer change options on a status question;
+  - don't comment on agent review when a change can't be made.
+- **Held-out set:** it has now been run three times, which is another reason for #59 (a fresh held-out set).
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
