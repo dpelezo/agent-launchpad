@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -110,9 +111,7 @@ class ChatClient:
     # Which upstream host answered, when the endpoint says (OpenRouter does). A change of
     # host can change results, so eval reports print it.
     providers: dict[str, int] = field(default_factory=dict[str, int], init=False)
-    _replies: dict[str, dict[str, Any]] = field(
-        default_factory=dict[str, dict[str, Any]], init=False, repr=False
-    )
+    _replies: Recordings = field(default_factory=lambda: Recordings({}), init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.recording is not Recording.OFF and self.recording_path is None:
@@ -179,7 +178,7 @@ class ChatClient:
         key = request_key(body)
 
         if self.recording is Recording.REPLAY:
-            data = self._replies.get(key)
+            data = self._replies.take(key)
             if data is None:
                 raise NotRecordedError(f"{self.model}: no recorded reply for request {key[:12]}")
             return self._reply(data, 0.0)
@@ -262,15 +261,35 @@ def _budget(raw: str) -> int | None:
     return int(raw) if raw else None
 
 
-def _read_recordings(path: Path | None) -> dict[str, dict[str, Any]]:
+class Recordings:
+    """Recorded replies, handed back in the order they were recorded.
+
+    A run with `runs` > 1 sends the same request several times, and the recorder appends
+    every reply under the same key. Replay returns them in order, so each run gets back
+    its own reply and a recorded multi-run eval can be scored again exactly. When a key's
+    replies run out, the last one repeats: a request recorded once replays any number
+    of times.
+    """
+
+    def __init__(self, replies: dict[str, list[dict[str, Any]]]) -> None:
+        self._queues = {key: deque(items) for key, items in replies.items()}
+
+    def take(self, key: str) -> dict[str, Any] | None:
+        queue = self._queues.get(key)
+        if not queue:
+            return None
+        return queue.popleft() if len(queue) > 1 else queue[0]
+
+
+def _read_recordings(path: Path | None) -> Recordings:
     if path is None or not path.exists():
         raise LLMError(f"no recordings at {path}")
-    replies: dict[str, dict[str, Any]] = {}
+    replies: dict[str, list[dict[str, Any]]] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
             row = json.loads(line)
-            replies[row["key"]] = row["response"]
-    return replies
+            replies.setdefault(row["key"], []).append(row["response"])
+    return Recordings(replies)
 
 
 def _append_recording(path: Path, key: str, response: dict[str, Any]) -> None:
