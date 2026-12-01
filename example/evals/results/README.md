@@ -151,7 +151,7 @@ Nine `chat:<model>` candidates, one run each on the 42 labels. The job hit the w
 
 ### 44 labels, with the agent's actions in view (after #66), 2026-11-30
 
-**Screen** (one run each, $0.24 in all). The scores come from replaying the run's recorded replies through judge-check.
+**Screen** (one run each, $0.21 in all). The scores come from replaying the run's recorded replies through judge-check.
 
 | Judge | Score | 95% CI | Missed | Close calls | Per 1,000 |
 | --- | ---: | --- | --- | ---: | ---: |
