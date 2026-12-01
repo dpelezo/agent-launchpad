@@ -1,0 +1,73 @@
+# 0004: A cascade judge: a decision model first, a chat model for its close calls
+
+- **Status:** proposed
+- **Date:** 2026-11-30
+- **Builds on:** [ADR 0003](0003-the-judge-is-chosen-by-measurement.md), decision 5 ("Not decided yet: a cascade")
+- **Evidence:** results PRs #45, #60, #62, and the "The judge" section of `example/evals/results/README.md`
+
+## Context
+
+ADR 0003 picks the judge by measurement. A judge must:
+
+1. agree with every hand label on three runs (bar 1);
+2. not be a free endpoint (rule 2);
+3. have no close call, meaning no answer within 0.3 of the 0.5 threshold (rule 3), before it can be the default.
+
+Rule 3 exists because a judge that hesitates on labels eventually flips on real replies. Both halves of that have now been observed:
+
+- **On labels.** With 42 labels (#61), no decision model passes bars 1 and 3 together.
+  - `typesafe/jev-1.14` scores 42/42 with 8 close calls.
+  - `microsoft/microsoft-decision-1.1` scores 41/42 on three identical runs, also with 8 close calls.
+  - Almost every other judge misses J33–J35 (a misquoted refund policy and an unsupported refund method).
+- **On real replies.** On the judged held-out run (#60), Microsoft failed two supported replies, H13 (p 0.62) and H16 (p 0.57). It also scored every plain not-found reply between 0.33 and 0.48.
+- **Pairs don't fix it.** We tried every ordered pair of the 16 decision models, as a mean of their scores and as a cascade in which the second model decides the first one's close calls. All reached 42/42 only with 4 or more close calls left.
+
+The close calls cluster on a few patterns, and decision models disagree there:
+
+- the store-name rule (J11)
+- a not-found reply with no record to check (J30, J39)
+- policy wording and refund claims (J33–J35)
+- a correct reply that adds a supported extra (J37)
+
+Every judge catches a wrong number or date (J38, J40, J42 at p ≥ 0.99; J25 and J29 since #46). The hesitation is about wording and scope, and a decision model gives a score but no reasoning.
+
+## Decision
+
+The default judge may be a **cascade** of two judges:
+
+1. **Stage 1, a decision model,** scores every reply. If its score is at least 0.3 from 0.5, that score is the verdict.
+2. **Stage 2, a chat-model judge,** decides only the replies stage 1 is unsure of (p between 0.2 and 0.8). It uses the existing chat judge prompt in `evals/judge.py`, which checks claim by claim and answers YES or NO on the last line. It gets the same context as stage 1, including the dates computed in code (#46).
+
+The cascade is qualified **as a unit**, the same way as any judge:
+
+- **Bar 1:** every label right on three runs, through the cascade.
+- **Rule 3 applies to the cascade's own output.** Every answer is either a confident stage-1 score or a stage-2 YES/NO. A stage-2 answer that fails to parse counts as a miss, never a pass (as in `evals/grounding.py`).
+- **Each stage must pass on its own first:**
+  - Stage 1: bar 1 on three runs. Close calls are allowed, since that's what stage 2 is for.
+  - Stage 2: bar 1 on three runs as a standalone chat judge on all labels, so it's trusted on more than the close calls it happens to see.
+- **Self-judge rule (#29):** neither stage may be the agent's model, and stage 2 should come from a different model family than the agent. A model may favour replies in its own style.
+- **Selection** follows ADR 0003's order: no free endpoints, then the cheapest cascade per 1,000 replies (measured, counting stage-2 calls), then the widest stage-1 margin. Each stage is pinned to the host that answered its confirm runs.
+
+**Cost:** stage 2 runs only on close calls. At today's rates, Jev sends 8 of 42 labels (19%) to stage 2. The chat model's price applies to those calls only.
+
+## Consequences
+
+- **Code** (one PR, with tests on recorded replies):
+  - `judge_check` and `evals/grounding.py` accept `chat:<model id>` as a judge, so a chat model other than the agent's can be screened. Today only `glm` reaches the chat path.
+  - They also accept `cascade:<stage 1>+<stage 2>`. The report shows how many replies went to stage 2, the cost of each stage, and the hosts of each.
+  - Each stage gets its own host pin (`DECISIONS_EXTRA_BODY`, plus a new `JUDGE_CHAT_EXTRA_BODY`). No new dependency: both clients exist already.
+- **Measurement before adoption:**
+  1. Screen the chat-model candidates on the 42 labels, one run each.
+  2. Confirm the survivors with three runs.
+  3. Confirm the best cascades with three runs.
+  4. Re-run the judged held-out once a cascade qualifies.
+  Until then, live runs keep `judge: none`, as decided in #47.
+- **Labels still come first.** If stage 2 shows a new kind of miss, new labels are written before any prompt change, as AGENTS.md requires.
+- **What this doesn't fix:** a judge that is confidently wrong. Stage 1 never sends a confident miss to stage 2. That's why the cascade must still pass every label on three runs.
+
+## Alternatives considered
+
+- **Relax rule 3** and make Jev or Microsoft the default. Rejected: #60 showed Microsoft's close calls flipping on good held-out replies.
+- **A pair of decision models.** Rejected: every pair of the 16 left 4 or more close calls (#62).
+- **A chat model for every reply.** It works, but costs the chat price on 100% of replies instead of about 20%. We'll measure it anyway as stage 2's standalone check.
+- **More code checks** (like the computed dates in #46). We'll take these wherever a claim is mechanical, for example a structured `respond` field for eligibility (#58). Wording and scope (J33–J35, J37) aren't mechanical.
