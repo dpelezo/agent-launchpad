@@ -37,6 +37,7 @@ from app.llm import (
     LLMError,
     NotRecordedError,
     Recording,
+    Recordings,
     _append_recording,  # pyright: ignore[reportPrivateUsage]
     _budget,  # pyright: ignore[reportPrivateUsage]
     _extra_body,  # pyright: ignore[reportPrivateUsage]
@@ -78,7 +79,7 @@ class DecisionClient:
     # Merged into every request, e.g. to pin one OpenRouter host. Never holds secrets.
     extra_body: dict[str, Any] = field(default_factory=dict[str, Any])
     providers: dict[str, int] = field(default_factory=dict[str, int])
-    _replies: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
+    _replies: Recordings = field(default_factory=lambda: Recordings({}))
 
     def __post_init__(self) -> None:
         if self.recording is not Recording.OFF and self.recording_path is None:
@@ -138,9 +139,10 @@ class DecisionClient:
         }
         key = request_key(body)
         if self.recording is Recording.REPLAY:
-            if key not in self._replies:
+            recorded = self._replies.take(key)
+            if recorded is None:
                 raise NotRecordedError(f"{self.model}: request {key[:12]} was never recorded")
-            data, seconds = self._replies[key], 0.0
+            data, seconds = recorded, 0.0
         else:
             if self.budget is not None and self.used >= self.budget:
                 raise BudgetExceededError(

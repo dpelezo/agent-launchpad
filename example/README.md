@@ -23,15 +23,24 @@ uv run python -m app.mcp_server            # the same read-only tools over MCP (
 
 ## The eval
 
-28 cases in [`evals/cases/`](evals/cases/): 12 for tuning, 16 held out and never tuned against. A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
+29 cases in [`evals/cases/`](evals/cases/): 13 for tuning, 16 held out and never tuned against. A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
 
 ```bash
 uv run python -m evals.run --split heldout                # free: the baseline needs no model
 uv run python -m evals.run --agent live --split tuning   # paid: the real agent
-uv run python -m evals.judge_check                       # paid: the judge against its 42 hand labels
+uv run python -m evals.judge_check                       # paid: the judge against its hand labels
+uv run python -m evals.compare before.json after.json    # free: which cases a change fixed or broke
 ```
 
 Paid runs normally happen on GitHub, started by hand: **Actions → eval → Run workflow**, with a token budget. Each one records every model reply, so it can be replayed later for free.
+
+When a case, a scorer or the labels change, score a recorded run again with no model calls:
+
+```bash
+uv run python -m evals.rescore --recording agent.jsonl --agent live --split tuning --runs 3 --judge <the run's judge>
+```
+
+Use the recorded run's split, runs, judge and host pins. First re-score it on the unchanged cases: the totals must match the original. Only then does a new total come from your change.
 
 ### Choosing a judge for your agent
 
