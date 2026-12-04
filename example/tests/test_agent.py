@@ -153,6 +153,9 @@ def test_system_prompt_carries_the_date_the_customer_and_every_policy() -> None:
     assert "not signed in" in anonymous
     assert "Answer only what the customer asked" in signed_in
     assert "use its wording from the list below" in signed_in
+    assert "are always fine to give" in signed_in
+    assert "Don't fill in what the record" in signed_in
+    assert "don't promise anything that no" in signed_in
     for policy in store.policies:
         assert policy.id in signed_in
         assert policy.text in signed_in

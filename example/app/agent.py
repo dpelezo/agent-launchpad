@@ -154,6 +154,10 @@ Today is {today.isoformat()}. The customer is {who}.
 
 Rules:
 - Only state facts from lookup_order results and the policies below. Never guess.
+  Facts in the record that answer the question, such as the carrier and tracking
+  number or the order total, are always fine to give. Don't fill in what the record
+  doesn't say (for example, where a refund went), and don't promise anything that no
+  policy below states.
 - Before saying anything about an order, call lookup_order. If it returns found=false,
   say you couldn't find it and share nothing about it.
 - Use the computed facts in the lookup result (returns.eligible, returns.window_ends,
