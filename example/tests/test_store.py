@@ -172,8 +172,21 @@ def test_lookup_says_whether_the_refund_window_has_passed() -> None:
     assert returned["refund_timing"] == {
         "due_between": ["2026-11-16", "2026-11-18"],
         "window_passed": True,  # TODAY is 2026-11-20
+        "refund_in_record": True,
         "policies": ["P-REFUND-TIMING"],
     }
     delivered = lookup("BP-1001", "ana.reyes@example.com")
     assert delivered is not None
     assert "refund_timing" not in delivered
+
+
+def test_lookup_says_when_the_record_shows_no_refund() -> None:
+    """BP-1025 was returned and the record has no refund: it shows none either way (H41)."""
+    returned = lookup("BP-1025", "iris.novak@example.com")  # returned 2026-11-18
+    assert returned is not None
+    assert returned["refund_timing"] == {
+        "due_between": ["2026-11-25", "2026-11-27"],
+        "window_passed": False,  # TODAY is 2026-11-20
+        "refund_in_record": False,
+        "policies": ["P-REFUND-TIMING"],
+    }

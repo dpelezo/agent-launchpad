@@ -597,6 +597,15 @@ H33–H50 found the H41 regression in #90 (a returned order with no refund in th
 - **Baseline, free:** tuning 10/19, held-out 8/19, regression 28/50.
 - **This is the last rotation.** The next PR is the final agent change (H41's pattern and outside referrals in every reply). It's measured once on tuning and once on H51–H69, and then the agent is frozen, whatever is left goes into a known-limitations table.
 
+### When tuning stops (the stop rule), 2026-12-04
+
+Tuning the example agent could go on forever: each run turns up a new edge. The example is there to show the method, not to reach 100%, so tuning stops on a rule written down before the last runs:
+
+- **The final change (#94) ships if** held-out on H51–H69 doesn't drop against the baseline-era expectations, and no new failure is caused by the change.
+- **Each kind of miss gets one attempt.** If it doesn't move, it goes into the known-limitations table below with its classification, and nobody tunes it again.
+- **Judge caveats are documented, not fixed:** J37, the refund window the judge doesn't see, and whether holidays count as business days.
+- **After #94 the agent is frozen.** New tuning starts only with a new failure from real use, recorded as a case first.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:

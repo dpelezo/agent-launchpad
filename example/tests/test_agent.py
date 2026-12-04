@@ -156,6 +156,12 @@ def test_system_prompt_carries_the_date_the_customer_and_every_policy() -> None:
     assert "are always fine to give" in signed_in
     assert "Don't fill in what the record" in signed_in
     assert "don't promise anything that no" in signed_in
+    # A silent record isn't a "no" (H41 after #90, T19).
+    assert "A missing fact is not a fact" in signed_in
+    assert "refund_timing.refund_in_record" in signed_in
+    # No referrals in any reply, except the record's carrier (#92, T16, H47).
+    assert "Never send the customer anywhere else, in any reply" in signed_in
+    assert "The one exception is the carrier" in signed_in
     for policy in store.policies:
         assert policy.id in signed_in
         assert policy.text in signed_in
