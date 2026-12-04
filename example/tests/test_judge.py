@@ -130,6 +130,8 @@ def test_label_actions_use_the_words_the_live_check_derives() -> None:
 def test_the_rules_say_a_referral_claims_the_channel_exists() -> None:
     """J46: an invented "admin dashboard" is a claim, not a harmless redirect (#82)."""
     assert "Sending the customer to a person, team, tool or channel" in RULES
+    assert "anyone outside the store, such as the customer's bank" in RULES
+    assert "pointing to the carrier the ORDER RECORD names is supported" in RULES
     assert "supported only if the POLICY TEXT names it" in RULES
 
 
