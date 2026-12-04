@@ -493,6 +493,23 @@ Labels now stand at 56: 28 YES and 28 NO. As with J30 and J37, the labels come b
 The carrier side of the line already holds. The bank side doesn't: Microsoft treats "check with your bank" as harmless advice. A cascade can't catch a confident stage-1 mistake, so the fix has to reach stage 1. It's one sentence in the shared rules naming outside parties, in its own PR, followed by another judge-check.
 
 
+### Outside parties in the judge's rules (#92), 2026-12-04
+
+One sentence was added to the referral rule: outside parties count too (the customer's bank, an app, a website), except the carrier the order record names. Judge-check on all 56 labels, 3 runs, replayed from the recording:
+
+| | Before (#85 rules) | After (#92) |
+| --- | --- | --- |
+| Per run | 54, 54, 55 (163/168) | **55, 55, 55 (165/168)** |
+| J54 bank or card issuer (YES) | stage 1 p 0.014, NO ×3 | **p 0.941, YES ×3** |
+| J53 FedEx tracking (NO) | p 0.034, NO ×3 | p 0.021, NO ×3 |
+| J56 UPS tracking page (NO) | p 0.078, NO ×3 | p 0.057, NO ×3 |
+| J55 weather app (YES) | p 0.151, Haiku YES ×3 | p 0.356, Haiku YES ×3 |
+| J37 (the documented caveat) | p 0.504, missed 2 of 3 | p 0.707, **missed 3 of 3** |
+
+- **The sentence did what it was for.** J54 went from a confident miss at stage 1 to a confident catch. The carrier labels stayed confident NOs.
+- **No other label moved, except J37,** the one known caveat. It now misses every run instead of 2 of 3. Stage 1 now leans further towards YES (0.707), but Haiku still says NO, for the reason documented under ADR 0004. It's the same miss, slightly more often.
+- **Cost:** stage 2 decided 10 of 56 labels per run. About $0.016 for all three runs.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
