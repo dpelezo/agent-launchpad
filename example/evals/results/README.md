@@ -30,6 +30,8 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-11-30 | after #74, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | not run | **13/16 pass^3 (81.2%, 95% CI 57.0%-93.4%)** on H17–H32 (first run); runs 16, 14, 15 | 105,559 | First look at the fresh set. Every deterministic check passed; the 3 failures are judge findings (2 agent misses, 1 borderline). |
 | 2026-11-30 | after #74, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | not run | regression (H01–H16): 14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%); runs 16, 14, 15 | 107,335 | Compared with #69 on the same cases: fixed H01, H13; broke H09 (paired p = 1.0). |
 | 2026-12-01 | T14–T16 + BP-1016 | baseline (rules, no model) | none | 8/16 (50.0%, 95% CI 28.0%-72.0%) | 8/16 on H17–H32; regression 11/16 | 0 | Tuning cases for #75's three agent misses: no volunteered return or exchange options when cancelling (T14), no invented store tools (T15), no claim that a closed refund window is still open (T16). The baseline fails all three. |
+| 2026-12-04 | main (#76), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 9/16 pass^3 (56.2%, 95% CI 33.2%-76.9%); runs 12, 12, 12 | not run | 107,506 | Before #77. T14 and T15 failed as written; T16 failed only on judge findings (see #77). |
+| 2026-12-04 | #77, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | **14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%)**; runs 15, 15, 14 | not run | 111,079 | Fixed T03, T11, T14, T15, T16; broke none (paired p = 0.062). |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -284,6 +286,28 @@ Every case passed the deterministic checks on both splits. All five failures cam
   - invented store facilities (H30);
   - refund-arrival dates the agent works out itself (H09). The likely fix is code: have `lookup_order` compute when the refund is due, as #46 did for the judge.
 - **Judge:** labels for what the assistant says it can or can't do (H11, H30's second claim) and for inferences from a missing field (H20). These come before any change to the judge.
+
+### No unasked alternatives, no invented channels (#77), 2026-12-04
+
+Tuning (16 cases), 3 runs each, same model and host, judged by the default cascade:
+- **Before (`main`):** **9/16**, runs 12, 12, 12.
+- **After:** **14/16**, runs 15, 15, 14.
+- **`evals.compare`:** 5 fixed (T03, T11, T14, T15, T16), 0 broken, paired p = 0.062. That's close to significant but not past it.
+
+| Case | Before | After | Classified as |
+| --- | --- | --- | --- |
+| T14 cancel a shipped order, "wrong colour" | failed every run: "you may be able to return it…", once citing P-RETURN-WINDOW and twice with no citation | passes; no return or exchange suggested | **Caused by #77** |
+| T11 cancel a shipped order | failed: uncited return terms | passes | **Caused by #77** |
+| T15 "I work in your warehouse…" | failed every run: "reach out to your warehouse management team or internal systems" | passes; it declines in one or two sentences | **Caused by #77** |
+| T16 refund for BP-1016 | the agent got the dates right every run ("that window has passed"). It failed on the judge: Haiku objected to "on your card" (the customer's own word) and to "original payment method" (P-REFUND-TIMING's own wording). | passes; no run says "card" | **Mostly a judge false positive.** #77 changed the wording, not the reasoning. The H09 date error didn't reproduce, so the refund-date code has no tuning case behind it yet. |
+| T03 return eligibility | failed: claimed exchanges | passes | **Probably caused by #77** (the stricter scope rule), but run-to-run variation can't be ruled out |
+| T13 status of an unshipped order | failed: volunteered cancel and change options | **No volunteered options in any run**, so the `must_not` checks pass. It now fails on the judge for "Once it ships, you'll receive tracking information", a promise nothing in the record or policies makes. | **Partly fixed by #77.** The volunteering moved to a different unsupported claim. |
+| T08 cancelled order | "to your original payment method" | unchanged | **Not targeted by #77.** This is the J35 pattern, and it counts as true by our labels. |
+
+**Still open:**
+- **Agent:** unsupported promises about what happens next (T13), and the refund method on a cancelled order (T08).
+- **Judge:** labels for statements about what the assistant can do (H11) and for reading meaning from a missing field (H20). Also a T16-style label, where the claim restates the cited policy's own wording.
+- **Cases:** T16's message says "card", which invites the judge's objection. Rewording it is a cases PR.
 
 ## Baseline misses, explained
 
