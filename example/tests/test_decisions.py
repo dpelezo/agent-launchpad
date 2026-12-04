@@ -16,6 +16,14 @@ from app.llm import BudgetExceededError, LLMError, NotRecordedError, Recording
 from evals import judge_check
 from evals.judge import load_labels
 from evals.judge_check import check_decisions, close_calls, report
+from evals.stats import wilson
+
+
+def interval(passed: int, total: int) -> str:
+    """The 95% interval as the judge-check table prints it, so tests follow the label count."""
+    low, high = wilson(passed, total)
+    return f"{low:.0%}-{high:.0%}"
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
@@ -181,7 +189,7 @@ def test_main_with_a_decision_judge_reports_latency_and_cost(
     assert f"run 2/2: judge agreed with {n}/{n}" in out
     assert "no close calls" in out
     assert "latency: median" in out
-    assert f'"cost_usd": {2 * n * 0.0001:.4f}' in out
+    assert f'"cost_usd": {round(2 * n * 0.0001, 6)}' in out
 
 
 def test_decisions_cli_needs_list(capsys: pytest.CaptureFixture[str]) -> None:
@@ -224,8 +232,9 @@ def test_screening_several_judges_makes_one_table(
     assert code == 0  # a screen reports failures in the table; it only fails if nothing ran
     rows = [line for line in out.splitlines() if line.startswith("| ")][2:]
     n = len(load_labels())
-    assert rows[0].startswith(f"| good/judge | pass | {n}/{n} | 92%-100% |")
-    missed = f"| bad/judge | fail | 0/{n} | 0%-8% | J01, J02, J03, J04, J05, J06 +{n - 6} more |"
+    assert rows[0].startswith(f"| good/judge | pass | {n}/{n} | {interval(n, n)} |")
+    first_six = "J01, J02, J03, J04, J05, J06"
+    missed = f"| bad/judge | fail | 0/{n} | {interval(0, n)} | {first_six} +{n - 6} more |"
     assert missed in out
     assert "| broken/model | fail | - | - | broken/model: HTTP 400" in out
     assert "$0.01" in rows[0]  # $0.00001 per call is $0.01 per 1,000 judgments
@@ -249,7 +258,7 @@ def test_the_budget_is_shared_across_judges(
     judge_check.main(["--judge", "first/judge,second/judge,third/judge"])
     out = capsys.readouterr().out
 
-    assert f"| first/judge | pass | {n}/{n} | 92%-100% |" in out
+    assert f"| first/judge | pass | {n}/{n} | {interval(n, n)} |" in out
     assert "| second/judge | fail | - | - | budget spent |" in out
     assert "third/judge" not in out.split("stopping:")[1].split("|")[0]
     assert "third/judge |" not in out
