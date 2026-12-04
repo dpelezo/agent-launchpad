@@ -44,7 +44,7 @@ Use the recorded run's split, runs, judge and host pins. First re-score it on th
 
 ### Choosing a judge for your agent
 
-**The example's default judge is `cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5`**. Microsoft's decision model scores every reply, and Claude Haiku 5.5 decides only the ~14% that are close calls ([ADR 0004](../docs/adr/0004-a-cascade-judge-for-close-calls.md)). On 44 hand labels it scored 131/132 over three runs, for about $0.08 per 1,000 replies.
+**The example's default judge is `cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5`**. Microsoft's decision model scores every reply, and Claude Haiku 5.5 decides the ones it isn't sure of (0.1 < p < 0.9, about 1 in 6 of the labels) ([ADR 0004](../docs/adr/0004-a-cascade-judge-for-close-calls.md)). On 44 hand labels it scored 131/132 over three runs, for about $0.08 per 1,000 replies.
 
 **Known caveat:** its one miss was a reply that drew an inference from a policy instead of stating it (J37: "there's nothing for a support agent to review"), and the judge can go either way on that kind of sentence. Read a judge failure on such a reply before you trust it.
 
