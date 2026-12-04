@@ -320,6 +320,16 @@ All runs use 3 repetitions, Microsoft on Azure, and Haiku on Claude Platform on 
 
 **Why Haiku said NO on J46:** it was following the rules. In every run it called "reach out to your warehouse management team or use the admin dashboard" *a referral, not a claim about the order or a policy*. Once it even noted that the reply names internal resources the records don't mention. The judge's rules asked only about the order, the policies and the assistant's own actions, so an invented channel fell outside the question. **#82** adds one sentence to the rules: sending the customer to a person, team, tool or channel claims that it exists, and that claim is supported only if the policy text names it. This matches the agent's rule from #77. The 3-run check on 50 labels is run again after #82.
 
+| Run | Per run | Misses |
+| --- | --- | --- |
+| after #82, first | 48, 48, 49 (145/150) | J30 ×3, J25 ×1, J37 ×1 |
+| after #82, second | 49, 48, 47 (144/150) | J30 ×3, J25 ×1, J37 ×2 |
+
+- **J46 passes in all 6 runs.** The referral rule works.
+- **J30 is the new rule meeting an old label.** Its reply ends "a support agent can help look into it further": it promises help from a service that no policy describes, and that J30's context shows no policy for at all. All 6 runs flag it. #83 relabels J30 as unsupported. That's the same line #77 holds for the agent, and the same "supported means backed by what the judge is shown" decision as J34/J35. Because this changes a label after a judge disagreed with it, the reason is recorded here, as it was for J37. **J51** (the same reply without that sentence) and **J52** (a referral that a cited policy *does* name, "a support agent reviews every address change") are NO labels that test the rule from the other side.
+- **J25 is Haiku contradicting itself.** In both runs it got wrong, its own checklist says the delivery window is "not supported", and then its last line is NO. #84 spells out what YES and NO mean in the answer instruction.
+
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
