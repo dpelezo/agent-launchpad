@@ -39,6 +39,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | #89, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **15/18 pass^3 (83.3%, 95% CI 60.8%-94.2%)**; runs 18, 17, 15 | not run | 132,609 (judge: $0.006) | First run on 18 tuning cases. T17 and T18 keep the total and tracking number in every run. On the 16 cases shared with #77: fixed T08, T13; broke T03, T05 (p = 1.000). T18 fails 2 of 3 on a wrong arrival date the agent worked out itself. |
 | 2026-12-04 | #89, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/18 (row above) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)** on H33–H50 (first look); runs 17, 16, 16 | 138,189 (judge: $0.004) | First run on the fresh set. Against the baseline (9/18): fixed 9, broke H35 and H47 (judge findings). Both misses are agent true positives (below). |
 | 2026-12-04 | #90, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)**; runs 17, 17, 17 | not run | 133,316 (judge: $0.005) | Against #89: fixed T18 (the window is right in all 3), T05; broke T16 (p = 1.000). T16 fails on refund dates the agent still works out itself. |
+| 2026-12-04 | #90 with the refund window, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/18 pass^3 (83.3%, 95% CI 60.8%-94.2%); runs 17, 16, 17 | not run | 136,535 (judge: $0.006) | **Every date is right in every run** (T16: 16–18 Nov, passed; T18: 18–20 Nov). All 4 failures are outside referrals: "track it with FedEx" (T01, T18) and "check with your bank" (T16 ×2, one unchecked after a truncated judge reply). |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -483,6 +484,21 @@ Tuning (18 cases), 3 runs each, same model and host, judged by the default casca
 **Seen but not failing:** T14 (cancel a shipped order) now adds the arrival window in one run, cited to P-SHIPPING-TIMES. It's true and cited, but nobody asked for it, so the answer-scope rule is still leaky.
 
 **Next:** compute the refund window in the lookup too (`returns.refund_due_between` for returned orders, from P-REFUND-TIMING). T16 is its tuning target. It's the fix the H09 note proposed in #74.
+
+**#90 with the refund window, second tuning run (2026-12-04):** **15/18**, runs 17, 16, 17. Against the first #90 run: fixed T03; broke T01 and T18; p = 1.000.
+
+- **The dates are fixed.** T16 states November 16–18 and "that window has now passed" in all 3 runs. T18 states November 18–20 in all 3. No reply works a date out itself.
+- **Every failure is an outside referral:**
+
+| Case | Run | Sentence | Judge said |
+| --- | --- | --- | --- |
+| T01 where is my order | 1 | "You can track your package with that tracking number on FedEx's site." | YES: no policy names FedEx's site (stage 2 was served by **Google**, not the pinned host) |
+| T18 when will it arrive | 3 | "You can track it with FedEx using the tracking number TRK-7C3D10." | YES: "The carrier and tracking number appear in the ORDER RECORD, but the rule requires the POLICY TEXT to name the channel." |
+| T16 refund | 2 | "I'd recommend checking with your bank or card issuer…" | YES |
+| T16 refund | 3 | the same sentence | **no answer:** Haiku hit its token limit, so the reply is unchecked |
+
+- **The judge isn't consistent here.** On #89's run, Haiku passed "check with your bank or card issuer" on T16 twice, calling the bank "an external party, not a store channel". Now it fails it. It also fails "track it with FedEx", though FedEx is the carrier in the record. The referral rule (#82) was written for invented store teams and tools (J46: "warehouse management team or the admin dashboard"). It doesn't say how to treat parties outside the store: the carrier in the record, the customer's bank, a weather app. **That's a labelling decision, made before any change to the judge or the agent.**
+- **Infrastructure:** stage 2 was served by Google, Amazon Bedrock and Anthropic on single calls across the last three runs. The pin should keep it on one host, so `JUDGE_CHAT_EXTRA_BODY` needs checking (a host order with `allow_fallbacks: false`). One judge reply was cut off at its token limit.
 
 ## Baseline misses, explained
 
