@@ -412,7 +412,7 @@ The second run on H17–H32, three runs each, judged by the default cascade. It 
 
 **Why #87 drops facts (hypothesis):** its rule lists examples, "Don't say what will happen next (tracking, delivery, emails, refunds)". On a delivery question the agent left out the tracking number, which is a fact in the record, not a prediction. And "if the record leaves something out, leave it out" seems to make replies terser overall (the H32 total).
 
-**Decision:** #87 is not merged as is. Its tuning fixes (T08, T13) are real, so the rule is reworded rather than dropped. This held-out run has now chosen between two versions of the agent, so H17–H32 has shaped the work. By the rule from #59, it moves to regression before the reworded rule is measured, and a fresh held-out set is written first.
+**Recommendation:** don't merge #87 as it is. Its tuning fixes (T08, T13) are real, so the rule is reworded rather than dropped. This held-out run has now chosen between two versions of the agent, so H17–H32 has shaped the work. By the rule from #59, it moves to regression before the reworded rule is measured, and a fresh held-out set is written first.
 
 **Still open:**
 - **Agent:** dropped facts (H21, H32), each to be reproduced in a tuning case first; offers of help from people or teams no policy names, outside declines (H19).
