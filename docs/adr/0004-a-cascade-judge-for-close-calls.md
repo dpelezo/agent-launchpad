@@ -96,6 +96,7 @@ The cascade is qualified **as a unit**, the same way as any judge:
 - **The band was chosen after seeing J46.** That's fitting to one label. Two things limit the damage: it's the next round number, and it adds no other label (no score among the 50 falls between 0.1 and 0.2 or between 0.8 and 0.9). Stage 2 now sees 8 of 50 labels instead of 7, about 2% more cost.
 - **It only helps if stage 2 gets J46 right.** A 3-run judge-check on the 50 labels must confirm it. If Haiku misses J46 too, J46 becomes a second stated caveat next to J37, and the band goes back.
 - **First confirm (2026-12-04):** J46 did reach stage 2, and Haiku said NO on all 3 runs, because the judge's rules didn't cover referrals ("a referral, not a claim about the order or a policy"). The fix belongs in the judge's question, not the band: #82 adds the referral rule. The band stands or falls on the confirm after #82.
+- **Settled (2026-12-04):** J46 needed two changes to the judge's question beyond the band: the referral rule (#82), and J30 relabelled to match it (#83). Two more changes fixed what those uncovered: YES and NO spelled out for the chat judge (#84), and "what the assistant says it can or can't do is supported" (#85). The final 3-run check on 52 labels scored **155/156** (51, 52, 52). **J37 is the only miss**, once. The band stands. Stage 2 decides 9 of 52 labels, and the judge costs about $0.09 per 1,000 replies.
 
 ## Alternatives considered
 

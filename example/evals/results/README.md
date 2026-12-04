@@ -337,6 +337,16 @@ All runs use 3 repetitions, Microsoft on Azure, and Haiku on Claude Platform on 
 
 **What the caveats mean in practice:** the judge only grades the agent in evals. It doesn't sit between the agent and the customer, and it doesn't decide hand-offs; the agent's route does (`needs_approval` sends a request to a support agent). So a judge caveat can only mis-score a reply in an eval report. It never changes what a customer receives.
 
+**After #85 (52 labels), 2026-12-04:** **155/156** (51, 52, 52). J37, the documented caveat, is the only miss, and only once. J45 now passes every run. Stage 1 cost $0.0033 and stage 2 (9 of 52 labels per run) $0.0106 for the three runs together, so about **$0.09 per 1,000 replies**. That settles the default judge. Its numbers in the example README and ADR 0004 are updated.
+
+| Step | PR | Per run | Misses |
+| --- | --- | --- | --- |
+| 50 labels, band 0.2–0.8 | #80 | 48, 48, 49 | J46 ×3, J37 ×2 |
+| band 0.1–0.9 | #81 | 49, 49, 48 | J46 ×3 (now escalated; Haiku said "a referral"), J37 ×1 |
+| referral rule | #82 | 48, 48, 49 / 49, 48, 47 | J30 ×6, J25 ×2, J37 ×3 |
+| J30 relabelled, YES/NO spelled out | #83, #84 | 51, 51, 51 | J37 ×2, J45 ×1 |
+| capability statements supported | #85 | **51, 52, 52** | J37 ×1 |
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
