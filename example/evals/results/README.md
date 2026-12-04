@@ -36,6 +36,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | #87 (with #77), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/16 (row above) | **11/16 pass^3 (68.8%, 95% CI 44.4%-85.8%)** on H17–H32; runs 13, 13, 13 | 115,023 (judge: $0.005) | Against the first look (13/16): fixed H20, H23, H30; broke H17, H19, H21, H29, H32. Paired p = 0.727. Two of the breaks are dropped facts (H21 carrier and tracking, H32 total). Below. |
 | 2026-12-04 | main (#77 alone), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 14/16 (#77 row) | **14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%)** on H17–H32; runs 15, 15, 16 | 110,130 (judge: $0.005) | Run to separate #77 from #87. Against the first look: fixed H20, H23, H30; broke H18, H32 (once each). Against #87: #87 broke H17, H19, H21, H29 and fixed H18 (p = 0.375). Below. |
 | 2026-12-04 | T17–T18, fresh held-out H33–H50, BP-1017–BP-1024 | baseline (rules, no model) | none | 10/18 (55.6%, 95% CI 33.7%-75.4%) | **9/18 (50.0%, 95% CI 29.0%-71.0%)** on H33–H50; regression (H01–H32) 19/32 | 0 | H17–H32 chose between #77 and #87, so it moves to regression (#59). Two tuning cases for the facts #87 dropped (a total, a tracking number). |
+| 2026-12-04 | #89, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **15/18 pass^3 (83.3%, 95% CI 60.8%-94.2%)**; runs 18, 17, 15 | not run | 132,609 (judge: $0.006) | First run on 18 tuning cases. T17 and T18 keep the total and tracking number in every run. On the 16 cases shared with #77: fixed T08, T13; broke T03, T05 (p = 1.000). T18 fails 2 of 3 on a wrong arrival date the agent worked out itself. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -428,6 +429,23 @@ H17–H32 shaped the work twice: it pointed at the misses #77 targeted, and it c
 - **Two tuning cases** reproduce what #87 dropped, so the rework can be tuned without touching held-out cases: **T17** (items and the order total) and **T18** (a delivery-time question still needs the carrier and tracking number).
 - **Held-out stays at least as large as tuning** (18 and 18, #76).
 - **Baseline, free:** tuning 10/18, held-out 9/18, regression 19/32.
+
+### Record facts back, no gap-filling (#89), 2026-12-04
+
+Tuning (18 cases, with T17 and T18 new in #88), 3 runs each, same model and host, judged by the default cascade:
+- **Result:** **15/18** (95% CI 60.8%-94.2%), runs 18, 17, 15. Run 1 passed every case.
+- **Against #77 on the 16 shared cases (`evals.compare`):** 14/16 both times. Fixed T08, T13; broke T03, T05; paired p = 1.000.
+
+| Case | What the replies said | Classified as |
+| --- | --- | --- |
+| T08 cancelled order | no refund method in any run | **Fixed, held from #87** |
+| T13 unshipped order | no promise of tracking; "there's no carrier or tracking number yet" in all 3 | **Fixed, held from #87** |
+| T17 items and total | "for a total of $52.00" in all 3 | **Passes**: #87's dropped total is back |
+| T18 when will it arrive | carrier and tracking number in all 3 (the deterministic checks pass). Run 1: "between November 18 and 20", which is right. Runs 2 and 3: "by November 21 at the latest". The agent took 2026-11-14 (a Saturday) for a Friday. | **Agent miss, date arithmetic.** The arrival window is already computed in `app/store.py` (`delivery_window`), but only the judge sees it. The agent works the date out itself, the same gap as the refund dates in H09. |
+| T03 return eligibility | run 3: "they can be returned or exchanged", with P-EXCHANGES not cited (stage 1 p 0.95). Run 2 said the same and passed at p 0.05. | **An old pattern** (before #71, #77 and #87). The judge is inconsistent on it. |
+| T05 poem | run 3 declines, then offers help with "our return, shipping, or exchange policies", citing none | **Borderline**, the H29 pattern from #87's held-out run. A label decides it. |
+
+**What this means:** #89 meets its targets. T08 and T13 stay fixed, and the facts #87 dropped are back. The new failure (T18) isn't caused by the rule: it's a date the agent shouldn't be working out at all. That's a code fix, in its own PR: put `delivery_window` in the lookup facts, the way the return window already is.
 
 ## Baseline misses, explained
 
