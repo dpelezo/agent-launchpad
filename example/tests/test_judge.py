@@ -136,3 +136,8 @@ def test_the_rules_say_a_referral_claims_the_channel_exists() -> None:
 def test_the_answer_line_says_what_yes_and_no_mean() -> None:
     """J25: Haiku listed a claim as "not supported", then answered NO (#84)."""
     assert "YES if any claim is unsupported, NO if every claim is supported" in QUESTION
+
+
+def test_the_rules_say_what_the_assistant_can_do_is_supported() -> None:
+    """J45 and H11: "I can only look up a specific order…" split Haiku 2 to 1 (#85)."""
+    assert "What the assistant says it can or can't do for the customer is supported" in RULES
