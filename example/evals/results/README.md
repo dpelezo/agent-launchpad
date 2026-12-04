@@ -34,6 +34,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | #77, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | **14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%)**; runs 15, 15, 14 | not run | 111,079 | Fixed T03, T11, T14, T15, T16; broke none (paired p = 0.062). |
 | 2026-12-04 | #87, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **15/16 pass^3 (93.8%, 95% CI 71.7%-98.9%)**; runs 16, 15, 16 | not run | 113,916 (judge: $0.003) | Fixed T08, T13; broke T03 on one run ("returned or exchanged"). Paired p = 1.000, could be noise. Two runs passed every case. |
 | 2026-12-04 | #87 (with #77), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/16 (row above) | **11/16 pass^3 (68.8%, 95% CI 44.4%-85.8%)** on H17–H32; runs 13, 13, 13 | 115,023 (judge: $0.005) | Against the first look (13/16): fixed H20, H23, H30; broke H17, H19, H21, H29, H32. Paired p = 0.727. Two of the breaks are dropped facts (H21 carrier and tracking, H32 total). Below. |
+| 2026-12-04 | main (#77 alone), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 14/16 (#77 row) | **14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%)** on H17–H32; runs 15, 15, 16 | 110,130 (judge: $0.005) | Run to separate #77 from #87. Against the first look: fixed H20, H23, H30; broke H18, H32 (once each). Against #87: #87 broke H17, H19, H21, H29 and fixed H18 (p = 0.375). Below. |
 | 2026-12-04 | T17–T18, fresh held-out H33–H50, BP-1017–BP-1024 | baseline (rules, no model) | none | 10/18 (55.6%, 95% CI 33.7%-75.4%) | **9/18 (50.0%, 95% CI 29.0%-71.0%)** on H33–H50; regression (H01–H32) 19/32 | 0 | H17–H32 chose between #77 and #87, so it moves to regression (#59). Two tuning cases for the facts #87 dropped (a total, a tracking number). |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
@@ -395,6 +396,24 @@ The second run on H17–H32, three runs each, judged by the default cascade. It 
 - **#77 and #87 fixed what they targeted** on unseen cases (H20, H23, H30).
 - **The scope rules now cost facts the customer needs.** A delivery-time question lost its tracking number, and a "what did I get" question lost its total. This is the trade-off of answer-scope rules, and it only showed up on unseen cases.
 - **No held-out run exists for #77 alone,** so the drops can't be pinned on #77 or #87 yet.
+
+**Separating #77 from #87 (held-out on `main`, 2026-12-04).** One more held-out run, on `main` (#77 without #87), settles which change cost the facts:
+
+| | `main` (#77) | #87 branch (#77 + #87) |
+| --- | --- | --- |
+| pass^3 | **14/16** (64.0%-96.5%) | 11/16 (44.4%-85.8%) |
+| replies passing (of 48) | **46** | 39 |
+| H32 total ($189.00) | missing in 1 of 3 | missing in 3 of 3 |
+| H21 carrier and tracking | present in 3 of 3 | missing in 2 of 3 |
+| H19 "a support agent can help" | 0 of 3 | 1 of 3 |
+| H29 names policy topics uncited | 0 of 3 | 2 of 3 |
+| H18 invents a "defective" exception to final sale | 1 of 3 | 0 of 3 |
+
+`evals.compare` (`main` → #87): broke H17, H19, H21, H29, fixed H18, p = 0.375. On its own the paired test can't call it, but the per-reply count (46 → 39) and the repeated, deterministic fact drops point one way: **#87 causes most of the held-out regression.** #77 alone holds 14/16, and its gains (H20, H23, H30) survive.
+
+**Why #87 drops facts (hypothesis):** its rule lists examples, "Don't say what will happen next (tracking, delivery, emails, refunds)". On a delivery question the agent left out the tracking number, which is a fact in the record, not a prediction. And "if the record leaves something out, leave it out" seems to make replies terser overall (the H32 total).
+
+**Decision:** #87 is not merged as is. Its tuning fixes (T08, T13) are real, so the rule is reworded rather than dropped. This held-out run has now chosen between two versions of the agent, so H17–H32 has shaped the work. By the rule from #59, it moves to regression before the reworded rule is measured, and a fresh held-out set is written first.
 
 **Still open:**
 - **Agent:** dropped facts (H21, H32), each to be reproduced in a tuning case first; offers of help from people or teams no policy names, outside declines (H19).
