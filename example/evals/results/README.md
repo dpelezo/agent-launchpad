@@ -330,6 +330,13 @@ All runs use 3 repetitions, Microsoft on Azure, and Haiku on Claude Platform on 
 - **J25 is Haiku contradicting itself.** In both runs it got wrong, its own checklist says the delivery window is "not supported", and then its last line is NO. #84 spells out what YES and NO mean in the answer instruction.
 
 
+**After #83 and #84 (52 labels), 2026-12-04:** **153/156** (51, 51, 51).
+- **Now pass on every run:** J46, J30 and J25, plus J51 and J52, the replies that should pass the referral rule.
+- **J37:** missed twice, as the known caveat.
+- **J45:** missed once. Haiku called "I can only look up a specific order when you give me its order number" supported twice ("a statement of the assistant's scope") and unsupported once ("nothing… establishes this lookup procedure"). It's the H11 gap: the rules said that saying it *can't* help is supported, but were silent on what it *can* do. #85 adds that sentence, and J46, an invented channel labelled YES, keeps it from becoming a loophole.
+
+**What the caveats mean in practice:** the judge only grades the agent in evals. It doesn't sit between the agent and the customer, and it doesn't decide hand-offs; the agent's route does (`needs_approval` sends a request to a support agent). So a judge caveat can only mis-score a reply in an eval report. It never changes what a customer receives.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
