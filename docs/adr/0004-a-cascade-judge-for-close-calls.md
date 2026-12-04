@@ -1,6 +1,6 @@
 # 0004: A cascade judge: a decision model first, a chat model for its close calls
 
-- **Status:** accepted (2026-11-30). Amended 2026-11-30: the example's default judge, with a known caveat (see below)
+- **Status:** accepted (2026-11-30). Amended 2026-11-30: the example's default judge, with a known caveat (see below). Amended 2026-12-04: a wider band goes to stage 2
 - **Date:** 2026-11-30
 - **Builds on:** [ADR 0003](0003-the-judge-is-chosen-by-measurement.md), decision 5 ("Not decided yet: a cascade")
 - **Evidence:** results PRs #45, #60, #62, and the "The judge" section of `example/evals/results/README.md`
@@ -83,6 +83,18 @@ The cascade is qualified **as a unit**, the same way as any judge:
 - **Host pins:** Microsoft is pinned to Azure (`DECISIONS_EXTRA_BODY`). Haiku answered from one host, "Claude Platform on AWS", and `JUDGE_CHAT_EXTRA_BODY` can pin it.
 
 **Next:** re-run the judged held-out with this default, as step 4 above says.
+
+## Amendment (2026-12-04): stage 2 sees 0.1 < p < 0.9, wider than a close call
+
+**What happened:** on 50 labels (#80), the default cascade scored 48, 48 and 49 over three runs. It missed **J46** every time: a reply that sends the customer to a "warehouse management team or the admin dashboard", which no policy names. Microsoft scored it **p = 0.196**, just below the 0.2 edge of the close-call band, so it counted as a confident NO and Haiku never saw it. A cascade can't catch a confident stage-1 mistake. J46 is the only label of the 50 that stage 1 gets wrong.
+
+**Decision:** the cascade sends stage 2 every score with **0.1 < p < 0.9** (`ESCALATE` in `evals/judges.py`). The close-call rule that a decision-only judge must pass (ADR 0003 rule 3) stays at 0.2–0.8. They're separate settings because they answer different questions:
+- **The close-call rule:** is this judge sure enough to be trusted alone?
+- **The escalation band:** when does the cascade ask a second opinion?
+
+**Honest limits:**
+- **The band was chosen after seeing J46.** That's fitting to one label. Two things limit the damage: it's the next round number, and it adds no other label (no score among the 50 falls between 0.1 and 0.2 or between 0.8 and 0.9). Stage 2 now sees 8 of 50 labels instead of 7, about 2% more cost.
+- **It only helps if stage 2 gets J46 right.** A 3-run judge-check on the 50 labels must confirm it. If Haiku misses J46 too, J46 becomes a second stated caveat next to J37, and the band goes back.
 
 ## Alternatives considered
 

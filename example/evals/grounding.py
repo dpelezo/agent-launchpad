@@ -35,7 +35,7 @@ from evals.judge import (
     judge,
 )
 from evals.judge_check import as_complete
-from evals.judges import YES_AT, chat_client, is_close, parse, uses_agent_model
+from evals.judges import YES_AT, chat_client, escalates, parse, uses_agent_model
 from evals.schema import AgentResult, Case, Route
 
 
@@ -113,7 +113,7 @@ class Grounding:
         if self.decisions is not None:
             state = build_state(result.reply, order, policies, case.input.today, actions)
             p = (await self.decisions.yes_no(state, RULES, UNSUPPORTED, SUPPORTED)).yes
-            close = p is None or is_close(p)
+            close = p is None or escalates(p)
             if self.chat is None or not close:
                 if p is None:
                     return self._no_answer(case)

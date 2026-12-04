@@ -44,7 +44,7 @@ from evals.judge import (
     judge,
     load_labels,
 )
-from evals.judges import CLOSE_CALL, YES_AT, JudgeSpec, chat_client, is_close, parse
+from evals.judges import CLOSE_CALL, YES_AT, JudgeSpec, chat_client, escalates, parse
 from evals.schema import load_store
 from evals.stats import share, wilson
 
@@ -148,7 +148,7 @@ async def check_cascade(
         state = build_state(label.reply, order, policies, label.today, label.actions)
         decision = await client.yes_no(state, RULES, UNSUPPORTED, SUPPORTED)
         p = decision.yes
-        if p is not None and not is_close(p):
+        if p is not None and not escalates(p):
             raw = f"p(unsupported) = {p:.3f}"
             verdicts.append(Verdict(label, p >= YES_AT, raw, p, decision.seconds))
             continue

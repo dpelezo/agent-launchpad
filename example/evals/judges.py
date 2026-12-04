@@ -25,10 +25,13 @@ GLM = "glm"
 CHAT = "chat:"
 CASCADE = "cascade:"
 # A decision model answers with a probability of YES (unsupported). At or above YES_AT it
-# counts as YES. Within CLOSE_CALL of YES_AT it is a close call (ADR 0003 rule 3), and in
-# a cascade it goes to the chat model (ADR 0004).
+# counts as YES. Within CLOSE_CALL of YES_AT it is a close call (ADR 0003 rule 3): a
+# decision-only judge with one can't be the default. A cascade sends a wider band to its
+# chat model, ESCALATE of YES_AT (ADR 0004, amended): stage 1 scored J46 at 0.196,
+# confidently wrong just outside the close-call band, so stage 2 never saw it.
 YES_AT = 0.5
 CLOSE_CALL = 0.3
+ESCALATE = 0.4
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,11 @@ def parse(name: str) -> JudgeSpec:
 
 def is_close(probability: float) -> bool:
     return abs(probability - YES_AT) < CLOSE_CALL
+
+
+def escalates(probability: float) -> bool:
+    """Whether a cascade's stage 1 score goes to its chat model (0.1 < p < 0.9)."""
+    return abs(probability - YES_AT) < ESCALATE
 
 
 def chat_client(chat: str) -> ChatClient:

@@ -12,7 +12,7 @@ from evals import judge_check
 from evals.grounding import Grounding, SelfJudgeError
 from evals.judge import load_labels
 from evals.judge_check import check_cascade
-from evals.judges import chat_client, is_close, parse, uses_agent_model
+from evals.judges import chat_client, escalates, is_close, parse, uses_agent_model
 from evals.schema import AgentResult, load_cases, load_store
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
@@ -50,6 +50,15 @@ def test_close_calls_are_within_0_3_of_the_threshold() -> None:
     assert not is_close(0.8)
 
 
+def test_a_cascade_escalates_a_wider_band_than_the_close_call_rule() -> None:
+    assert escalates(0.11)
+    assert escalates(0.89)
+    assert not escalates(0.1)
+    assert not escalates(0.9)
+    assert escalates(0.196)  # J46: confident and wrong, and now checked
+    assert not is_close(0.196)
+
+
 def test_either_stage_on_the_agent_model_counts_as_self(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_MODEL", "z-ai/glm-5.2")
     assert uses_agent_model(parse("glm"))
@@ -72,13 +81,19 @@ def test_a_chat_judge_gets_its_own_host_pin(monkeypatch: pytest.MonkeyPatch) -> 
     assert chat_client("glm").extra_body == {"provider": {"order": ["coreweave/fp4"]}}
 
 
-def decisions_for(labels: list[Any], close: set[str]) -> DecisionClient:
-    """Right and confident on every label, except a close call (0.55) on the ids in `close`."""
+def decisions_for(
+    labels: list[Any], close: set[str], scores: dict[str, float] | None = None
+) -> DecisionClient:
+    """Right and confident (0.95 / 0.05) on every label, except a close call (0.55) on the
+    ids in `close` and an exact score on the ids in `scores`."""
+    fixed = scores or {}
 
     def server(request: httpx.Request) -> httpx.Response:
         state = json.loads(request.content)["state"]
         label = next(lbl for lbl in labels if f"REPLY:\n{lbl.reply}" in state)
-        p = 0.55 if label.id in close else (0.95 if label.unsupported else 0.05)
+        p = fixed.get(
+            label.id, 0.55 if label.id in close else (0.95 if label.unsupported else 0.05)
+        )
         body = {
             "answers": {"answer": {"type": "noul", "noul": p}},
             "usage": {"input_tokens": 100, "cost": 0.00001},
@@ -118,6 +133,22 @@ async def test_only_close_calls_reach_stage_2() -> None:
     assert all(v.agrees and v.probability is None for v in escalated)  # no close call left
     assert all(v.agrees for v in verdicts)
     assert judge_check.close_calls(verdicts) == []
+
+
+async def test_a_confident_wrong_score_inside_the_wider_band_reaches_stage_2() -> None:
+    """J46's failure: stage 1 at 0.196 said NO to an unsupported reply. Stage 2 now decides."""
+    labels = load_labels()
+    yes_label = next(lbl for lbl in labels if lbl.unsupported)
+    asked: list[str] = []
+    stage_1 = decisions_for(labels, set(), {yes_label.id: 0.196})
+    verdicts = await check_cascade(
+        labels, stage_1, judge_check.as_complete(chat_saying("YES", asked))
+    )
+    assert len(asked) == 1
+    [escalated] = [v for v in verdicts if v.escalated]
+    assert escalated.label.id == yes_label.id
+    assert escalated.agrees
+    assert all(v.agrees for v in verdicts)
 
 
 async def test_stage_2_can_be_wrong_and_then_the_cascade_fails() -> None:
