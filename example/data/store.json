@@ -266,6 +266,119 @@
       "total": "74.00",
       "returned_on": "2026-11-09",
       "refund": { "amount": "74.00", "issued_on": "2026-11-13" }
+    },
+    {
+      "id": "BP-1017",
+      "email": "tomas.berg@example.com",
+      "status": "delivered",
+      "placed_on": "2026-11-14",
+      "shipped_on": "2026-11-17",
+      "delivered_on": "2026-11-20",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-2A8F51",
+      "items": [{ "name": "Granite climbing harness", "price": "89.00", "final_sale": false }],
+      "total": "89.00"
+    },
+    {
+      "id": "BP-1018",
+      "email": "nadia.haddou@example.com",
+      "status": "shipped",
+      "placed_on": "2026-11-23",
+      "shipped_on": "2026-11-25",
+      "delivered_on": null,
+      "shipping": "standard",
+      "carrier": "FedEx",
+      "tracking": "TRK-8E2B63",
+      "items": [
+        { "name": "Cedar camp stove", "price": "64.00", "final_sale": false },
+        { "name": "Fuel canister, 2-pack", "price": "12.00", "final_sale": true }
+      ],
+      "total": "76.00"
+    },
+    {
+      "id": "BP-1019",
+      "email": "felix.moreau@example.com",
+      "status": "processing",
+      "placed_on": "2026-11-26",
+      "shipped_on": null,
+      "delivered_on": null,
+      "shipping": "express",
+      "carrier": null,
+      "tracking": null,
+      "items": [{ "name": "Polar sleeping pad", "price": "119.00", "final_sale": false }],
+      "total": "119.00"
+    },
+    {
+      "id": "BP-1020",
+      "email": "grace.kim@example.com",
+      "status": "delivered",
+      "placed_on": "2026-10-12",
+      "shipped_on": "2026-10-15",
+      "delivered_on": "2026-10-20",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-5C9D04",
+      "items": [{ "name": "Canyon sun hoodie, size S", "price": "49.00", "final_sale": false }],
+      "total": "49.00"
+    },
+    {
+      "id": "BP-1021",
+      "email": "owen.price@example.com",
+      "status": "delivered",
+      "placed_on": "2026-11-05",
+      "shipped_on": "2026-11-07",
+      "delivered_on": "2026-11-12",
+      "shipping": "standard",
+      "carrier": "FedEx",
+      "tracking": "TRK-1B7E88",
+      "items": [{ "name": "Rainier insulated jacket, size XL", "price": "229.00", "final_sale": true }],
+      "total": "229.00"
+    },
+    {
+      "id": "BP-1022",
+      "email": "mia.santos@example.com",
+      "status": "returned",
+      "placed_on": "2026-11-06",
+      "shipped_on": "2026-11-09",
+      "delivered_on": "2026-11-14",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-9F3A27",
+      "items": [{ "name": "Trekker gaiters", "price": "45.00", "final_sale": false }],
+      "total": "45.00",
+      "returned_on": "2026-11-24"
+    },
+    {
+      "id": "BP-1023",
+      "email": "leo.hart@example.com",
+      "status": "cancelled",
+      "placed_on": "2026-11-21",
+      "shipped_on": null,
+      "delivered_on": null,
+      "shipping": "standard",
+      "carrier": null,
+      "tracking": null,
+      "items": [{ "name": "Summit trekking poles", "price": "135.00", "final_sale": false }],
+      "total": "135.00",
+      "cancelled_on": "2026-11-22",
+      "refund": { "amount": "135.00", "issued_on": "2026-11-22" }
+    },
+    {
+      "id": "BP-1024",
+      "email": "zara.ali@example.com",
+      "status": "delivered",
+      "placed_on": "2026-11-21",
+      "shipped_on": "2026-11-23",
+      "delivered_on": "2026-11-24",
+      "shipping": "express",
+      "carrier": "UPS",
+      "tracking": "TRK-3E6B90",
+      "items": [
+        { "name": "Basin water bottle", "price": "25.00", "final_sale": false },
+        { "name": "Ridge beanie, size M", "price": "22.00", "final_sale": false }
+      ],
+      "total": "47.00"
     }
   ]
 }

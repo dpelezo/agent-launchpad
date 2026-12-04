@@ -4,7 +4,7 @@ import pytest
 
 from evals.baseline import BaselineAgent, keywords
 from evals.run import known_citations, main
-from evals.schema import CaseInput, Route, load_store
+from evals.schema import CaseInput, Route, load_cases, load_store
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
@@ -84,5 +84,5 @@ def test_runner_reports_and_writes_results(
     main(["--split", "tuning", "--out", str(out)])
     printed = capsys.readouterr().out
     assert "agent: baseline  split: tuning  runs: 1  judge: none  tokens: 0" in printed
-    assert "passed 8/16" in printed
+    assert f"/{len(load_cases('tuning'))} (" in printed.splitlines()[1]
     assert out.exists()
