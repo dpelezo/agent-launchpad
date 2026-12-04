@@ -601,7 +601,7 @@ H33–H50 found the H41 regression in #90 (a returned order with no refund in th
 
 Tuning the example agent could go on forever: each run turns up a new edge. The example is there to show the method, not to reach 100%, so tuning stops on a rule written down before the last runs:
 
-- **The final change (#94) ships if** held-out on H51–H69 doesn't drop against the baseline-era expectations, and no new failure is caused by the change.
+- **The final change (#94) ships if** no tuning case it doesn't target breaks, and no held-out failure on H51–H69 is classified as caused by it. H51–H69 has no earlier live run, so the per-case classification is the test, not a score difference.
 - **Each kind of miss gets one attempt.** If it doesn't move, it goes into the known-limitations table below with its classification, and nobody tunes it again.
 - **Judge caveats are documented, not fixed:** J37, the refund window the judge doesn't see, and whether holidays count as business days.
 - **After #94 the agent is frozen.** New tuning starts only with a new failure from real use, recorded as a case first.
