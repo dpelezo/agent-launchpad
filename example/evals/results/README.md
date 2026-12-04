@@ -41,6 +41,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | #90, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)**; runs 17, 17, 17 | not run | 133,316 (judge: $0.005) | Against #89: fixed T18 (the window is right in all 3), T05; broke T16 (p = 1.000). T16 fails on refund dates the agent still works out itself. |
 | 2026-12-04 | #90 with the refund window, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/18 pass^3 (83.3%, 95% CI 60.8%-94.2%); runs 17, 16, 17 | not run | 136,535 (judge: $0.006) | **Every date is right in every run** (T16: 16–18 Nov, passed; T18: 18–20 Nov). All 4 failures are outside referrals: "track it with FedEx" (T01, T18) and "check with your bank" (T16 ×2, one unchecked after a truncated judge reply). |
 | 2026-12-04 | #90 with the refund window, judged under #92 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)**; runs 16, 17, 17 | not run | 135,075 (judge: $0.005) | Against the second #90 run: fixed T01, T18 (the carrier is now supported); broke T03 once (p = 1.000). Every date right in every run. T16 fails on what follows the dates: "check with your bank" and "let us know and we can look into it". |
+| 2026-12-04 | #90 with the refund window, judged under #92 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | 16/18 (row above) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)** on H33–H50; runs 16, 16, 16 | 144,593 (judge: $0.005) | Against #89's first look: fixed H35; broke H41 (p = 1.000). H41 is **caused by #90**: "the refund has not yet been issued" in all 3, where #89 said the record doesn't show it. H47 (weather app) as before. Below. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -567,6 +568,23 @@ T16, sentence by sentence:
 - **#90 did its job.** No reply in 54 works a date out itself, and every stated date is right.
 - **T16 is now an agent miss for the next PR.** The agent's no-referral rule (#77) applies only to declines. When a refund looks late, the model reaches for a next step: the bank, or a promise to "look into it". Neither is in a policy. The next PR extends the rule to every reply, with the carrier exception (#92), and covers promised follow-ups too.
 - **The unchecked verdict:** Haiku used 1,717 of its 2,048 tokens on reasoning (`JUDGE_MAX_TOKENS`) and was cut off. Its draft also questioned whether `returned_on` is the date the store received the return. The judge's computed dates cover the return window and arrival, not the refund window, so it re-derives that window itself. Showing it the refund window is a judge change and needs labels first. Raising the token cap is a separate, small infrastructure PR.
+
+### #90 on held-out H33–H50, 2026-12-04
+
+One run, as planned. **16/18**, runs 16, 16, 16, the same score as #89's first look. Against it: fixed H35; broke H41; p = 1.000.
+
+| Case | #89 | #90 | Classified as |
+| --- | --- | --- | --- |
+| H33 when will BP-1018 arrive | passes | passes: "November 30 to December 2" in all 3 | **Caused by #90**, as intended: the date comes from code |
+| H35 return the harness (BP-1017) | fails once (a volunteered condition) | passes | **Run-to-run variation**: #90 doesn't touch return conditions, and the replies still carry them |
+| H41 has my refund for BP-1022 been issued | passes. All 3: "The record doesn't indicate whether the refund has been issued yet." | **fails all 3.** All 3: "the refund has not yet been issued" (or "not been issued yet"), then the right window, December 1–3 | **Agent miss caused by #90** (below) |
+| H47 hiking weather | fails (weather app) | fails all 3, the same sentence | **Known**: outside referral, the next PR's target |
+
+**H41.** The record has no refund field, so it doesn't say whether a refund was issued. On #89 the agent said exactly that. On #90 the lookup also returns `refund_timing` with `window_passed: false`, and the agent reads that as "the refund hasn't been issued". The judge flags that sentence in every run (stage 2: "the record has no refund field … it does not establish that no refund was issued"). That's the gap-filling rule from #89, so the judge is right: the new field nudged the model into a claim the record doesn't make.
+
+One stage-2 reply also called the December 1–3 window unsupported, because 26 November is Thanksgiving and the policy doesn't say whether holidays count. The code counts weekdays only, so the window is what the policy literally gives. Whether holidays count is a policy question, not something to settle here.
+
+**Held-out has now found a #90 regression.** Fixing it means a tuning case for the pattern (a returned order with no refund yet) and a change aimed at it. That's held-out shaping tuning, so under #59 H33–H50 moves to regression and the next held-out check needs a fresh set.
 
 ## Baseline misses, explained
 
