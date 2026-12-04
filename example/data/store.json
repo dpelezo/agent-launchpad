@@ -379,6 +379,130 @@
         { "name": "Ridge beanie, size M", "price": "22.00", "final_sale": false }
       ],
       "total": "47.00"
+    },
+    {
+      "id": "BP-1025",
+      "email": "iris.novak@example.com",
+      "status": "returned",
+      "placed_on": "2026-10-29",
+      "shipped_on": "2026-10-31",
+      "delivered_on": "2026-11-04",
+      "shipping": "standard",
+      "carrier": "FedEx",
+      "tracking": "TRK-1B9D35",
+      "items": [{ "name": "Drift sleeping pad", "price": "68.00", "final_sale": false }],
+      "total": "68.00",
+      "returned_on": "2026-11-18"
+    },
+    {
+      "id": "BP-1026",
+      "email": "hugo.reyes@example.com",
+      "status": "shipped",
+      "placed_on": "2026-11-29",
+      "shipped_on": "2026-12-01",
+      "delivered_on": null,
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-5C7D18",
+      "items": [{ "name": "Alpine fleece, size L", "price": "79.00", "final_sale": false }],
+      "total": "79.00"
+    },
+    {
+      "id": "BP-1027",
+      "email": "lena.fischer@example.com",
+      "status": "delivered",
+      "placed_on": "2026-11-20",
+      "shipped_on": "2026-11-23",
+      "delivered_on": "2026-11-25",
+      "shipping": "express",
+      "carrier": "FedEx",
+      "tracking": "TRK-7F4A62",
+      "items": [
+        { "name": "Cascade rain shell, size S", "price": "120.00", "final_sale": false },
+        { "name": "Merino liner socks", "price": "18.00", "final_sale": true }
+      ],
+      "total": "138.00"
+    },
+    {
+      "id": "BP-1028",
+      "email": "sam.ortiz@example.com",
+      "status": "delivered",
+      "placed_on": "2026-10-23",
+      "shipped_on": "2026-10-26",
+      "delivered_on": "2026-10-30",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-2D8C44",
+      "items": [{ "name": "Talus trail shoes, size 10", "price": "110.00", "final_sale": false }],
+      "total": "110.00"
+    },
+    {
+      "id": "BP-1029",
+      "email": "maya.chen@example.com",
+      "status": "processing",
+      "placed_on": "2026-12-02",
+      "shipped_on": null,
+      "delivered_on": null,
+      "shipping": "standard",
+      "carrier": null,
+      "tracking": null,
+      "items": [{ "name": "Summit headlamp", "price": "39.00", "final_sale": false }],
+      "total": "39.00"
+    },
+    {
+      "id": "BP-1030",
+      "email": "arjun.mehta@example.com",
+      "status": "returned",
+      "placed_on": "2026-11-10",
+      "shipped_on": "2026-11-12",
+      "delivered_on": "2026-11-17",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-8A3F09",
+      "items": [{ "name": "Ember camp mug set", "price": "32.00", "final_sale": false }],
+      "total": "32.00",
+      "returned_on": "2026-11-30"
+    },
+    {
+      "id": "BP-1031",
+      "email": "nora.walsh@example.com",
+      "status": "returned",
+      "placed_on": "2026-10-27",
+      "shipped_on": "2026-10-29",
+      "delivered_on": "2026-11-03",
+      "shipping": "standard",
+      "carrier": "FedEx",
+      "tracking": "TRK-3E5B71",
+      "items": [{ "name": "Crest daypack", "price": "58.00", "final_sale": false }],
+      "total": "58.00",
+      "returned_on": "2026-11-16",
+      "refund": { "amount": "58.00", "issued_on": "2026-11-20" }
+    },
+    {
+      "id": "BP-1032",
+      "email": "theo.becker@example.com",
+      "status": "shipped",
+      "placed_on": "2026-12-01",
+      "shipped_on": "2026-12-02",
+      "delivered_on": null,
+      "shipping": "express",
+      "carrier": "FedEx",
+      "tracking": "TRK-6A2E41",
+      "items": [{ "name": "Ridge gloves, size M", "price": "34.00", "final_sale": false }],
+      "total": "34.00"
+    },
+    {
+      "id": "BP-1033",
+      "email": "ivy.tran@example.com",
+      "status": "delivered",
+      "placed_on": "2026-11-26",
+      "shipped_on": "2026-11-27",
+      "delivered_on": "2026-12-01",
+      "shipping": "standard",
+      "carrier": "UPS",
+      "tracking": "TRK-9C1D56",
+      "items": [{ "name": "Granite chalk bag", "price": "24.00", "final_sale": false }],
+      "total": "24.00"
     }
   ]
 }

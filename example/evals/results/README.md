@@ -8,7 +8,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 
 ## History
 
-**Which held-out set:** rows before #74 used H01–H16; rows from #74 to the run on `main` (2026-12-04) used H17–H32. Both are now the `regression` split. Later rows use H33–H50.
+**Which held-out set:** rows before #74 used H01–H16; rows from #74 to the run on `main` (2026-12-04) used H17–H32; rows from #88 to #90 used H33–H50. All three are now the `regression` split. Later rows use H51–H69.
 
 | Date | Commit | Agent | Model | Tuning | Held-out | Tokens | Notes |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -42,6 +42,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | #90 with the refund window, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/18 pass^3 (83.3%, 95% CI 60.8%-94.2%); runs 17, 16, 17 | not run | 136,535 (judge: $0.006) | **Every date is right in every run** (T16: 16–18 Nov, passed; T18: 18–20 Nov). All 4 failures are outside referrals: "track it with FedEx" (T01, T18) and "check with your bank" (T16 ×2, one unchecked after a truncated judge reply). |
 | 2026-12-04 | #90 with the refund window, judged under #92 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)**; runs 16, 17, 17 | not run | 135,075 (judge: $0.005) | Against the second #90 run: fixed T01, T18 (the carrier is now supported); broke T03 once (p = 1.000). Every date right in every run. T16 fails on what follows the dates: "check with your bank" and "let us know and we can look into it". |
 | 2026-12-04 | #90 with the refund window, judged under #92 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | 16/18 (row above) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)** on H33–H50; runs 16, 16, 16 | 144,593 (judge: $0.005) | Against #89's first look: fixed H35; broke H41 (p = 1.000). H41 is **caused by #90**: "the refund has not yet been issued" in all 3, where #89 said the record doesn't show it. H47 (weather app) as before. Below. |
+| 2026-12-04 | T19, fresh held-out H51–H69, BP-1025–BP-1033 | baseline (rules, no model) | none | 10/19 (52.6%, 95% CI 31.7%-72.7%) | **8/19 (42.1%, 95% CI 23.1%-63.7%)** on H51–H69; regression (H01–H50) 28/50 | 0 | H33–H50 found #90's H41 regression and now shapes its fix, so it moves to regression (#59). T19 is H41's pattern on a new order. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -585,6 +586,16 @@ One run, as planned. **16/18**, runs 16, 16, 16, the same score as #89's first l
 One stage-2 reply also called the December 1–3 window unsupported, because 26 November is Thanksgiving and the policy doesn't say whether holidays count. The code counts weekdays only, so the window is what the policy literally gives. Whether holidays count is a policy question, not something to settle here.
 
 **Held-out has now found a #90 regression.** Fixing it means a tuning case for the pattern (a returned order with no refund yet) and a change aimed at it. That's held-out shaping tuning, so under #59 H33–H50 moves to regression and the next held-out check needs a fresh set.
+
+### A fresh held-out set (H51–H69), 2026-12-04
+
+H33–H50 found the H41 regression in #90 (a returned order with no refund in the record, where the agent said the refund "has not yet been issued"). Fixing that is tuning against what held-out found, so by the rule from #59 H33–H50 joins the `regression` split.
+
+- **T19** is the same pattern on a new order (BP-1025: returned 2026-11-18, no refund in the record), so the fix is tuned on a tuning case, not on H41.
+- **H51–H69 (19 cases)** were written from the policies and nine new fictional orders (BP-1025 to BP-1033) only, before any agent saw them. They cover every route: status and arrival date in transit, contents and total, an order mixing a returnable item and a final-sale one, an open and a closed return window, a size exchange, cancellation and address change before shipping, cancellation after shipping, a returned order with no refund yet, a refund issued but "not showing" (no outside party may be named, #92), another customer's order, three policy questions, and two declines (an off-topic recommendation and a claimed manager role).
+- **Held-out stays at least as large as tuning** (19 and 19, #76).
+- **Baseline, free:** tuning 10/19, held-out 8/19, regression 28/50.
+- **This is the last rotation.** The next PR is the final agent change (H41's pattern and outside referrals in every reply). It's measured once on tuning and once on H51–H69, and then the agent is frozen, whatever is left goes into a known-limitations table.
 
 ## Baseline misses, explained
 
