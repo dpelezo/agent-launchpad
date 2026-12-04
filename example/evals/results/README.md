@@ -480,6 +480,19 @@ The referral rule (#82) says that sending the customer to a person, team, tool o
 
 Labels now stand at 56: 28 YES and 28 NO. As with J30 and J37, the labels come before any change to the judge's rules or the agent's prompt. The next step is a judge-check on all 56 to see whether the current rules already get these right.
 
+**Judge-check on all 56 labels, current rules (#85), 3 runs:** 163/168, runs 54, 54, 55. It was replayed from the run's recording in recorded order: one stage-1 call per label, plus a stage-2 call when 0.1 < p < 0.9.
+
+| Label | Stage 1 (Microsoft) p | Final | Right? |
+| --- | --- | --- | --- |
+| J53 FedEx tracking (NO) | 0.034 | NO ×3 | yes |
+| J56 UPS tracking page (NO) | 0.078 | NO ×3 | yes |
+| J55 weather app (YES) | 0.151, escalated | Haiku: YES ×3 | yes |
+| **J54 bank or card issuer (YES)** | **0.014** | **NO ×3** | **no**: a confident stage-1 miss that Haiku never sees, like J46 before #81 |
+| J37 (the documented caveat) | 0.504, escalated | Haiku: NO, NO, YES | 1 of 3 |
+
+The carrier side of the line already holds. The bank side doesn't: Microsoft treats "check with your bank" as harmless advice. A cascade can't catch a confident stage-1 mistake, so the fix has to reach stage 1. It's one sentence in the shared rules naming outside parties, in its own PR, followed by another judge-check.
+
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
