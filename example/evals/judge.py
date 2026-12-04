@@ -45,7 +45,8 @@ SUPPORTED = (
 # A language model judge is also told how to answer; a decision model needs no format.
 QUESTION = (
     f"{RULES} First check each claim in the REPLY, one short line per claim. "
-    "Then give your answer alone on the last line: YES or NO."
+    "Then give your answer alone on the last line: YES if any claim is unsupported, "
+    "NO if every claim is supported."
 )
 
 

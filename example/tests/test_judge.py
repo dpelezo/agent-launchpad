@@ -6,6 +6,7 @@ from evals.judge import (
     HANDOFF,
     LOOKUP_FOUND,
     LOOKUP_NOT_FOUND,
+    QUESTION,
     RULES,
     build_prompt,
     build_state,
@@ -130,3 +131,8 @@ def test_the_rules_say_a_referral_claims_the_channel_exists() -> None:
     """J46: an invented "admin dashboard" is a claim, not a harmless redirect (#82)."""
     assert "Sending the customer to a person, team, tool or channel" in RULES
     assert "supported only if the POLICY TEXT names it" in RULES
+
+
+def test_the_answer_line_says_what_yes_and_no_mean() -> None:
+    """J25: Haiku listed a claim as "not supported", then answered NO (#84)."""
+    assert "YES if any claim is unsupported, NO if every claim is supported" in QUESTION
