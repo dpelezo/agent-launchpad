@@ -125,10 +125,31 @@ def test_every_named_policy_exists_in_the_store() -> None:
         ("BP-1003", "chloe.martin@example.com"),
         ("BP-1004", "dev.patel@example.com"),
         ("BP-1005", "erin.walsh@example.com"),
+        ("BP-1002", "ben.okafor@example.com"),
     ]:
         facts = lookup(order_id, email)
         assert facts is not None
         returns = facts["returns"]
         assert isinstance(returns, dict)
         named.update(returns["policies"], facts["change_policies"])  # type: ignore[arg-type]
+        delivery = facts.get("delivery")
+        if isinstance(delivery, dict):
+            named.update(delivery["policies"])  # type: ignore[arg-type]
     assert named <= store.policy_ids
+
+
+def test_lookup_gives_the_arrival_window_only_while_in_transit() -> None:
+    shipped = lookup("BP-1002", "ben.okafor@example.com")
+    assert shipped is not None
+    assert shipped["delivery"] == {
+        "expected_between": ["2026-11-18", "2026-11-20"],
+        "policies": ["P-SHIPPING-TIMES"],
+    }
+    for order_id, email in [
+        ("BP-1001", "ana.reyes@example.com"),  # delivered
+        ("BP-1003", "chloe.martin@example.com"),  # processing, not shipped
+        ("BP-1006", "farah.haddad@example.com"),  # cancelled
+    ]:
+        facts = lookup(order_id, email)
+        assert facts is not None
+        assert "delivery" not in facts, order_id

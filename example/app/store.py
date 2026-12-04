@@ -1,8 +1,9 @@
 """The fictional store the agent serves, and the facts it may state about it.
 
 The model never works out a fact that code can: whether the email owns the order, when
-the return window closes, whether an item is final sale, whether an order can still be
-changed. `lookup_order` returns those as fields, so the model only has to say them.
+the return window closes, when a shipped order should arrive, whether an item is final
+sale, whether an order can still be changed. `lookup_order` returns those as fields, so
+the model only has to say them.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ SATURDAY = 5  # date.weekday(): Monday is 0
 # The policies each computed fact comes from, so the agent can cite them instead of guessing.
 RETURN_WINDOW_POLICY = "P-RETURN-WINDOW"
 FINAL_SALE_POLICY = "P-FINAL-SALE"
+SHIPPING_TIMES_POLICY = "P-SHIPPING-TIMES"
 CHANGE_POLICIES = ["P-CANCELLATION", "P-ADDRESS-CHANGE"]
 CHANGEABLE_STATUSES = frozenset({"processing"})
 
@@ -56,6 +58,12 @@ class Store:
         facts["can_cancel_or_change_address"] = order["status"] in CHANGEABLE_STATUSES
         facts["change_policies"] = list(CHANGE_POLICIES)
         facts["returns"] = return_facts(order, today)
+        window = delivery_window(order)
+        if window is not None:
+            facts["delivery"] = {
+                "expected_between": [str(window[0]), str(window[1])],
+                "policies": [SHIPPING_TIMES_POLICY],
+            }
         return facts
 
 
