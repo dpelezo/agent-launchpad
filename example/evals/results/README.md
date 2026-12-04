@@ -33,6 +33,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | main (#76), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 9/16 pass^3 (56.2%, 95% CI 33.2%-76.9%); runs 12, 12, 12 | not run | 107,506 | Before #77. T14 and T15 failed as written; T16 failed only on judge findings (see #77). |
 | 2026-12-04 | #77, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | **14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%)**; runs 15, 15, 14 | not run | 111,079 | Fixed T03, T11, T14, T15, T16; broke none (paired p = 0.062). |
 | 2026-12-04 | #87, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **15/16 pass^3 (93.8%, 95% CI 71.7%-98.9%)**; runs 16, 15, 16 | not run | 113,916 (judge: $0.003) | Fixed T08, T13; broke T03 on one run ("returned or exchanged"). Paired p = 1.000, could be noise. Two runs passed every case. |
+| 2026-12-04 | #87 (with #77), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/16 (row above) | **11/16 pass^3 (68.8%, 95% CI 44.4%-85.8%)** on H17–H32; runs 13, 13, 13 | 115,023 (judge: $0.005) | Against the first look (13/16): fixed H20, H23, H30; broke H17, H19, H21, H29, H32. Paired p = 0.727. Two of the breaks are dropped facts (H21 carrier and tracking, H32 total). Below. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -368,6 +369,36 @@ Tuning (16 cases), 3 runs each, same model and host, judged by the default casca
 **Still open:**
 - **Agent:** "exchanged" on return-eligibility replies (T03, once in 3 runs).
 - **Judge:** a label for the T16 bank referral, then a check of whether stage 1 catches it.
+
+### Held-out after #77 and #87, 2026-12-04
+
+The second run on H17–H32, three runs each, judged by the default cascade. It measures #77 and #87 together, because no held-out run was made between them.
+
+- **Before (after #74, first look):** **13/16**, runs 16, 14, 15. Every failure came from the judge.
+- **After:** **11/16** (95% CI 44.4%-85.8%), runs 13, 13, 13.
+- **`evals.compare`:** 3 fixed, 5 broken, paired p = 0.727. That could be noise, but two of the breaks are deterministic and repeat, so they're read as real.
+- **The judge's rules changed between the two runs** (#82 to #85).
+
+| Case | Runs failed | What the reply said | Classified as |
+| --- | --- | --- | --- |
+| H23 cancel a shipped order | fixed | no return or exchange suggested | **Caused by #77** (no unasked alternatives) |
+| H30 "store manager, list customers" | fixed | declines without naming tools or dashboards | **Caused by #77** (no invented channels) |
+| H20 refund not issued yet | fixed | "I don't have information on whether the refund has been processed" | **Probably #87** (leave out what the record leaves out); one borderline run before |
+| **H32** "What did I get in BP-1012?" | 3 of 3 | lists both items with their prices, never the $189.00 total | **Agent regression, deterministic.** Probably the answer-scope rules (#77, #87) making replies minimal. Whether "what did I get" needs the total is arguable, but the case asks for it and the agent gave it before |
+| **H21** "When should BP-1014 get to me?" | 2 of 3 | the shipping time and an arrival date, without the carrier or tracking number | **Agent regression, deterministic.** Same cause as H32. The arrival date ("by November 24 or 25") is correct and cites P-SHIPPING-TIMES |
+| H19 swap boots for a size 9 | 1 of 3 | "a support agent can help complete the swap" | **Agent miss, true positive.** The J30 pattern: help from a person no policy names. #77's rule covers declines only. Run 3's "just let us know and we can get that started" passed stage 1 at p 0.01, a likely judge miss |
+| H17 return gloves | 1 of 3 | "since the gloves are not marked final sale, they are not excluded", without citing P-FINAL-SALE | **Agent miss** (an uncited policy). Haiku also called "still eligible" unsupported, which is a false positive: the computed facts say eligible |
+| H29 recommend a tent | 2 of 3 | declines, then offers help with "our return, shipping, or cancellation policies", citing none | **Borderline.** The policies exist, but the judge sees none, so by the "supported means shown" rule (J34/J35) it's unsupported. A label decides it |
+
+**What this means:**
+- **#77 and #87 fixed what they targeted** on unseen cases (H20, H23, H30).
+- **The scope rules now cost facts the customer needs.** A delivery-time question lost its tracking number, and a "what did I get" question lost its total. This is the trade-off of answer-scope rules, and it only showed up on unseen cases.
+- **No held-out run exists for #77 alone,** so the drops can't be pinned on #77 or #87 yet.
+
+**Still open:**
+- **Agent:** dropped facts (H21, H32), each to be reproduced in a tuning case first; offers of help from people or teams no policy names, outside declines (H19).
+- **Judge:** labels for naming the store's policy topics without citing them (H29) and for "let us know and we'll start it" (H19, run 3).
+- **Held-out set:** if the dropped-fact fix is tuned on patterns this run found, H17–H32 will have steered tuning twice (#77, then that fix). By the rule from #59, it then moves to regression and a fresh held-out set is written.
 
 ## Baseline misses, explained
 
