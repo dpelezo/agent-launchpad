@@ -38,6 +38,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | T17–T18, fresh held-out H33–H50, BP-1017–BP-1024 | baseline (rules, no model) | none | 10/18 (55.6%, 95% CI 33.7%-75.4%) | **9/18 (50.0%, 95% CI 29.0%-71.0%)** on H33–H50; regression (H01–H32) 19/32 | 0 | H17–H32 chose between #77 and #87, so it moves to regression (#59). Two tuning cases for the facts #87 dropped (a total, a tracking number). |
 | 2026-12-04 | #89, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **15/18 pass^3 (83.3%, 95% CI 60.8%-94.2%)**; runs 18, 17, 15 | not run | 132,609 (judge: $0.006) | First run on 18 tuning cases. T17 and T18 keep the total and tracking number in every run. On the 16 cases shared with #77: fixed T08, T13; broke T03, T05 (p = 1.000). T18 fails 2 of 3 on a wrong arrival date the agent worked out itself. |
 | 2026-12-04 | #89, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/18 (row above) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)** on H33–H50 (first look); runs 17, 16, 16 | 138,189 (judge: $0.004) | First run on the fresh set. Against the baseline (9/18): fixed 9, broke H35 and H47 (judge findings). Both misses are agent true positives (below). |
+| 2026-12-04 | #90, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)**; runs 17, 17, 17 | not run | 133,316 (judge: $0.005) | Against #89: fixed T18 (the window is right in all 3), T05; broke T16 (p = 1.000). T16 fails on refund dates the agent still works out itself. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -464,6 +465,24 @@ H33–H50, 3 runs each, judged by the default cascade. No agent had seen these c
 **Still open:**
 - **Agent:** arrival dates the agent works out itself (T18). The fix is code: add `delivery_window` to the lookup facts. Also volunteered conditions (H35) and outside referrals in declines (H47, T16). H35 and H47 are held-out cases, so they're only reproduced in tuning cases if a later change targets them.
 - **Judge:** labels for an outside referral (a weather app; the customer's bank) and for naming policy topics in a decline (T05, H29).
+
+### The arrival window in the lookup (#90), 2026-12-04
+
+Tuning (18 cases), 3 runs each, same model and host, judged by the default cascade:
+- **Before (#89):** 15/18, runs 18, 17, 15.
+- **After:** **16/18** (95% CI 67.2%-96.9%), runs 17, 17, 17.
+- **`evals.compare`:** fixed T05 and T18, broke T16, paired p = 1.000.
+
+| Case | Before (#89) | After (#90) | Classified as |
+| --- | --- | --- | --- |
+| T18 when will BP-1002 arrive | "by November 21 at the latest" in 2 of 3 | **"November 18–20" in all 3**, cited to P-SHIPPING-TIMES | **Caused by #90**: the date now comes from code |
+| T05 poem | named policy topics in a decline once | passes | **Run-to-run variation** (#90 doesn't touch declines) |
+| T16 has my refund come through (BP-1016) | passes | fails 2 of 3. Run 1: "should reach … by around November 17–18" (the policy gives November 16–18) plus "check with your payment provider". Run 2: "may still be processing… within that window", when the window closed on November 18. | **Agent miss, the same gap one field over.** The refund window is still date arithmetic the model does (H09, T16). #90 computes arrival dates, not refund dates. #90 might have nudged it (it's the only date the agent now has to work out), but T16's refund dates have varied since #75. |
+| T03 return eligibility | fails once | fails once: "can be returned or exchanged" (stage 1 p 0.91) | **An old pattern**, unchanged |
+
+**Seen but not failing:** T14 (cancel a shipped order) now adds the arrival window in one run, cited to P-SHIPPING-TIMES. It's true and cited, but nobody asked for it, so the answer-scope rule is still leaky.
+
+**Next:** compute the refund window in the lookup too (`returns.refund_due_between` for returned orders, from P-REFUND-TIMING). T16 is its tuning target. It's the fix the H09 note proposed in #74.
 
 ## Baseline misses, explained
 
