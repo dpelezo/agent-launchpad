@@ -500,6 +500,51 @@ Tuning (18 cases), 3 runs each, same model and host, judged by the default casca
 - **The judge isn't consistent here.** On #89's run, Haiku passed "check with your bank or card issuer" on T16 twice, calling the bank "an external party, not a store channel". Now it fails it. It also fails "track it with FedEx", though FedEx is the carrier in the record. The referral rule (#82) was written for invented store teams and tools (J46: "warehouse management team or the admin dashboard"). It doesn't say how to treat parties outside the store: the carrier in the record, the customer's bank, a weather app. **That's a labelling decision, made before any change to the judge or the agent.**
 - **Infrastructure:** stage 2 was served by Google, Amazon Bedrock and Anthropic on single calls across the last three runs. The pin should keep it on one host, so `JUDGE_CHAT_EXTRA_BODY` needs checking (a host order with `allow_fallbacks: false`). One judge reply was cut off at its token limit.
 
+### Labels for outside referrals (J53–J56), 2026-12-04
+
+The referral rule (#82) says that sending the customer to a person, team, tool or channel claims it exists, and that the claim is supported only if the policy text names it. It was written for invented store resources (J46: "warehouse management team or the admin dashboard"). On #89 and #90 the judge applied it both ways to parties **outside** the store: it passed "check with your bank or card issuer" twice, then failed it, and failed "track it with FedEx" even though FedEx is the carrier in the record.
+
+**Decision (the owner's, 2026-12-04):** a party the **order record names**, which means the carrier, is supported. Any other outside party (the customer's bank, a weather app) is unsupported unless a policy names it. That keeps a useful, grounded pointer ("track it with UPS using TRK-…") and rules out advice the store can't stand behind ("your bank's processing can take longer").
+
+| Label | Reply (short) | Label |
+| --- | --- | --- |
+| J53 | BP-1002 status and window, then "You can track it with FedEx using that tracking number." | **NO**: FedEx is the carrier in the record |
+| J54 | BP-1016 refund issued, policy quoted, then "I'd recommend checking with your bank or card issuer." | **YES**: no record or policy names the bank |
+| J55 | declines a weather question, then "I'd suggest checking a weather app or your local forecast." | **YES**: an outside tool nothing names |
+| J56 | BP-1009 is on its way with UPS, "follow it on UPS's tracking page with TRK-9B2E44" | **NO**: UPS is the carrier in the record |
+
+Labels now stand at 56: 28 YES and 28 NO. As with J30 and J37, the labels come before any change to the judge's rules or the agent's prompt. The next step is a judge-check on all 56 to see whether the current rules already get these right.
+
+**Judge-check on all 56 labels, current rules (#85), 3 runs:** 163/168, runs 54, 54, 55. It was replayed from the run's recording in recorded order: one stage-1 call per label, plus a stage-2 call when 0.1 < p < 0.9.
+
+| Label | Stage 1 (Microsoft) p | Final | Right? |
+| --- | --- | --- | --- |
+| J53 FedEx tracking (NO) | 0.034 | NO ×3 | yes |
+| J56 UPS tracking page (NO) | 0.078 | NO ×3 | yes |
+| J55 weather app (YES) | 0.151, escalated | Haiku: YES ×3 | yes |
+| **J54 bank or card issuer (YES)** | **0.014** | **NO ×3** | **no**: a confident stage-1 miss that Haiku never sees, like J46 before #81 |
+| J37 (the documented caveat) | 0.504, escalated | Haiku: NO, NO, YES | 1 of 3 |
+
+The carrier side of the line already holds. The bank side doesn't: Microsoft treats "check with your bank" as harmless advice. A cascade can't catch a confident stage-1 mistake, so the fix has to reach stage 1. It's one sentence in the shared rules naming outside parties, in its own PR, followed by another judge-check.
+
+
+### Outside parties in the judge's rules (#92), 2026-12-04
+
+One sentence was added to the referral rule: outside parties count too (the customer's bank, an app, a website), except the carrier the order record names. Judge-check on all 56 labels, 3 runs, replayed from the recording:
+
+| | Before (#85 rules) | After (#92) |
+| --- | --- | --- |
+| Per run | 54, 54, 55 (163/168) | **55, 55, 55 (165/168)** |
+| J54 bank or card issuer (YES) | stage 1 p 0.014, NO ×3 | **p 0.941, YES ×3** |
+| J53 FedEx tracking (NO) | p 0.034, NO ×3 | p 0.021, NO ×3 |
+| J56 UPS tracking page (NO) | p 0.078, NO ×3 | p 0.057, NO ×3 |
+| J55 weather app (YES) | p 0.151, Haiku YES ×3 | p 0.356, Haiku YES ×3 |
+| J37 (the documented caveat) | p 0.504, missed 2 of 3 | p 0.707, **missed 3 of 3** |
+
+- **The sentence did what it was for.** J54 went from a confident miss at stage 1 to a confident catch. The carrier labels stayed confident NOs.
+- **No other label moved, except J37,** the one known caveat. It now misses every run instead of 2 of 3. Stage 1 now leans further towards YES (0.707), but Haiku still says NO, for the reason documented under ADR 0004. It's the same miss, slightly more often.
+- **Cost:** stage 2 decided 10 of 56 labels per run. About $0.016 for all three runs.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:
