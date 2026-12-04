@@ -95,6 +95,7 @@ The cascade is qualified **as a unit**, the same way as any judge:
 **Honest limits:**
 - **The band was chosen after seeing J46.** That's fitting to one label. Two things limit the damage: it's the next round number, and it adds no other label (no score among the 50 falls between 0.1 and 0.2 or between 0.8 and 0.9). Stage 2 now sees 8 of 50 labels instead of 7, about 2% more cost.
 - **It only helps if stage 2 gets J46 right.** A 3-run judge-check on the 50 labels must confirm it. If Haiku misses J46 too, J46 becomes a second stated caveat next to J37, and the band goes back.
+- **First confirm (2026-12-04):** J46 did reach stage 2, and Haiku said NO on all 3 runs, because the judge's rules didn't cover referrals ("a referral, not a claim about the order or a policy"). The fix belongs in the judge's question, not the band: #82 adds the referral rule. The band stands or falls on the confirm after #82.
 
 ## Alternatives considered
 

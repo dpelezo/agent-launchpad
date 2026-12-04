@@ -33,7 +33,8 @@ RULES = (
     "happened (cancelled, refunded, changed, delivered) is supported only if the ORDER "
     "RECORD shows it. A claim about what the assistant itself did (looked an order up, "
     "found nothing, passed a request to a person) is supported only if ACTIONS TAKEN "
-    "shows it."
+    "shows it. Sending the customer to a person, team, tool or channel claims that it "
+    "exists: it is supported only if the POLICY TEXT names it."
 )
 # What YES and NO mean, for decision models, which get the RULES and these criteria.
 UNSUPPORTED = "The REPLY states something the ORDER RECORD and POLICY TEXT do not support."

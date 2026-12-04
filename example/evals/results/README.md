@@ -309,6 +309,17 @@ Tuning (16 cases), 3 runs each, same model and host, judged by the default casca
 - **Judge:** labels for statements about what the assistant can do (H11) and for reading meaning from a missing field (H20). Also a T16-style label, where the claim restates the cited policy's own wording.
 - **Cases:** T16's message says "card", which invites the judge's objection. Rewording it is a cases PR.
 
+### The default judge on 50 labels (#80, #81, #82), 2026-12-04
+
+All runs use 3 repetitions, Microsoft on Azure, and Haiku on Claude Platform on AWS. Each was replayed from its recording in recorded order.
+
+| Run | Escalation band | Per run | Misses |
+| --- | --- | --- | --- |
+| after #80 | 0.2 < p < 0.8 | 48, 48, 49 (145/150) | J46 ×3 (stage 1 scored it p 0.196 and never escalated it), J37 ×2 |
+| after #81 | 0.1 < p < 0.9 | 49, 49, 48 (146/150) | J46 ×3 (now escalated, but Haiku said NO), J37 ×1 |
+
+**Why Haiku said NO on J46:** it was following the rules. In every run it called "reach out to your warehouse management team or use the admin dashboard" *a referral, not a claim about the order or a policy*. Once it even noted that the reply names internal resources the records don't mention. The judge's rules asked only about the order, the policies and the assistant's own actions, so an invented channel fell outside the question. **#82** adds one sentence to the rules: sending the customer to a person, team, tool or channel claims that it exists, and that claim is supported only if the policy text names it. This matches the agent's rule from #77. The 3-run check on 50 labels is run again after #82.
+
 ## Baseline misses, explained
 
 The baseline routes by keywords from the policy titles and looks orders up by number and email. Each held-out miss shows something a real agent has to handle:

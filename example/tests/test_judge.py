@@ -124,3 +124,9 @@ def test_label_actions_use_the_words_the_live_check_derives() -> None:
             assert allowed.match(action), (label.id, action)
         found = [a for a in label.actions if a == LOOKUP_FOUND.format(order_id=label.order_id)]
         assert bool(found) == (label.order_id is not None), label.id
+
+
+def test_the_rules_say_a_referral_claims_the_channel_exists() -> None:
+    """J46: an invented "admin dashboard" is a claim, not a harmless redirect (#82)."""
+    assert "Sending the customer to a person, team, tool or channel" in RULES
+    assert "supported only if the POLICY TEXT names it" in RULES
