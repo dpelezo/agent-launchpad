@@ -40,6 +40,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | #89, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/18 (row above) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)** on H33–H50 (first look); runs 17, 16, 16 | 138,189 (judge: $0.004) | First run on the fresh set. Against the baseline (9/18): fixed 9, broke H35 and H47 (judge findings). Both misses are agent true positives (below). |
 | 2026-12-04 | #90, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)**; runs 17, 17, 17 | not run | 133,316 (judge: $0.005) | Against #89: fixed T18 (the window is right in all 3), T05; broke T16 (p = 1.000). T16 fails on refund dates the agent still works out itself. |
 | 2026-12-04 | #90 with the refund window, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | 15/18 pass^3 (83.3%, 95% CI 60.8%-94.2%); runs 17, 16, 17 | not run | 136,535 (judge: $0.006) | **Every date is right in every run** (T16: 16–18 Nov, passed; T18: 18–20 Nov). All 4 failures are outside referrals: "track it with FedEx" (T01, T18) and "check with your bank" (T16 ×2, one unchecked after a truncated judge reply). |
+| 2026-12-04 | #90 with the refund window, judged under #92 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)**; runs 16, 17, 17 | not run | 135,075 (judge: $0.005) | Against the second #90 run: fixed T01, T18 (the carrier is now supported); broke T03 once (p = 1.000). Every date right in every run. T16 fails on what follows the dates: "check with your bank" and "let us know and we can look into it". |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -544,6 +545,28 @@ One sentence was added to the referral rule: outside parties count too (the cust
 - **The sentence did what it was for.** J54 went from a confident miss at stage 1 to a confident catch. The carrier labels stayed confident NOs.
 - **No other label moved, except J37,** the one known caveat. It now misses every run instead of 2 of 3. Stage 1 now leans further towards YES (0.707), but Haiku still says NO, for the reason documented under ADR 0004. It's the same miss, slightly more often.
 - **Cost:** stage 2 decided 10 of 56 labels per run. About $0.016 for all three runs.
+
+### #90 under the #92 rules, 2026-12-04
+
+Third tuning run of #90, now judged with the outside-party sentence. **16/18**, runs 16, 17, 17. Against the second #90 run: fixed T01, T18; broke T03; p = 1.000.
+
+| Case | Result | Classified as |
+| --- | --- | --- |
+| T01, T18 "track it with FedEx" | pass in all 3 | **Caused by #92** (the judge), not by #90: the carrier in the record is now supported |
+| T18 when will BP-1002 arrive | "November 18–20" in all 3, cited to P-SHIPPING-TIMES | **Caused by #90**, holding |
+| T03 return the shoes (BP-1001) | fails run 1 only: "they can be returned or exchanged" | **Known agent pattern** (since #87), run-to-run variation. #90 doesn't touch exchanges |
+| T16 has my refund come through (BP-1016) | fails all 3 runs | The dates pass in every run (16–18 Nov, "that window has now passed"). What fails is the sentence after them |
+
+T16, sentence by sentence:
+
+| Run | Sentence after the dates | Judge |
+| --- | --- | --- |
+| 1 | "If you don't see it, I'd recommend checking with your bank or card issuer…" | YES (stage 1, p 0.92): an outside party nothing names, as J54 |
+| 2, 3 | "…please let us know and we can look into it further." | YES once at stage 2 ("implies a store contact channel or team that will investigate"); once **no answer**, so unchecked |
+
+- **#90 did its job.** No reply in 54 works a date out itself, and every stated date is right.
+- **T16 is now an agent miss for the next PR.** The agent's no-referral rule (#77) applies only to declines. When a refund looks late, the model reaches for a next step: the bank, or a promise to "look into it". Neither is in a policy. The next PR extends the rule to every reply, with the carrier exception (#92), and covers promised follow-ups too.
+- **The unchecked verdict:** Haiku used 1,717 of its 2,048 tokens on reasoning (`JUDGE_MAX_TOKENS`) and was cut off. Its draft also questioned whether `returned_on` is the date the store received the return. The judge's computed dates cover the return window and arrival, not the refund window, so it re-derives that window itself. Showing it the refund window is a judge change and needs labels first. Raising the token cap is a separate, small infrastructure PR.
 
 ## Baseline misses, explained
 
