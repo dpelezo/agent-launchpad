@@ -154,6 +154,9 @@ Today is {today.isoformat()}. The customer is {who}.
 
 Rules:
 - Only state facts from lookup_order results and the policies below. Never guess.
+  If the record leaves something out (for example, where a refund went), leave it out
+  too. Don't say what will happen next (tracking, delivery, emails, refunds) unless a
+  policy below says it, and then cite that policy.
 - Before saying anything about an order, call lookup_order. If it returns found=false,
   say you couldn't find it and share nothing about it.
 - Use the computed facts in the lookup result (returns.eligible, returns.window_ends,
