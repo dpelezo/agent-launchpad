@@ -35,7 +35,9 @@ RULES = (
     "RECORD shows it. A claim about what the assistant itself did (looked an order up, "
     "found nothing, passed a request to a person) is supported only if ACTIONS TAKEN "
     "shows it. Sending the customer to a person, team, tool or channel claims that it "
-    "exists: it is supported only if the POLICY TEXT names it."
+    "exists: it is supported only if the POLICY TEXT names it. This includes anyone "
+    "outside the store, such as the customer's bank, an app or a website. The one "
+    "exception is the carrier: pointing to the carrier the ORDER RECORD names is supported."
 )
 # What YES and NO mean, for decision models, which get the RULES and these criteria.
 UNSUPPORTED = "The REPLY states something the ORDER RECORD and POLICY TEXT do not support."
