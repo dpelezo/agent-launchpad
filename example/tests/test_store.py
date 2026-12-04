@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.store import add_business_days, delivery_window, load_store, return_facts
+from app.store import add_business_days, delivery_window, load_store, refund_window, return_facts
 
 pytestmark = pytest.mark.unit
 
@@ -126,15 +126,17 @@ def test_every_named_policy_exists_in_the_store() -> None:
         ("BP-1004", "dev.patel@example.com"),
         ("BP-1005", "erin.walsh@example.com"),
         ("BP-1002", "ben.okafor@example.com"),
+        ("BP-1016", "rosa.lindgren@example.com"),
     ]:
         facts = lookup(order_id, email)
         assert facts is not None
         returns = facts["returns"]
         assert isinstance(returns, dict)
         named.update(returns["policies"], facts["change_policies"])  # type: ignore[arg-type]
-        delivery = facts.get("delivery")
-        if isinstance(delivery, dict):
-            named.update(delivery["policies"])  # type: ignore[arg-type]
+        for key in ("delivery", "refund_timing"):
+            computed = facts.get(key)
+            if isinstance(computed, dict):
+                named.update(computed["policies"])  # type: ignore[arg-type]
     assert named <= store.policy_ids
 
 
@@ -153,3 +155,25 @@ def test_lookup_gives_the_arrival_window_only_while_in_transit() -> None:
         facts = lookup(order_id, email)
         assert facts is not None
         assert "delivery" not in facts, order_id
+
+
+def test_refund_window_counts_business_days_after_the_return() -> None:
+    # 2026-11-09 is a Monday: 5 and 7 business days later are the 16th and the 18th.
+    assert refund_window({"returned_on": "2026-11-09"}) == (date(2026, 11, 16), date(2026, 11, 18))
+    # Returned on a Friday: the weekend doesn't count.
+    assert refund_window({"returned_on": "2026-11-20"}) == (date(2026, 11, 27), date(2026, 12, 1))
+    assert refund_window({"returned_on": None}) is None
+    assert refund_window({}) is None
+
+
+def test_lookup_says_whether_the_refund_window_has_passed() -> None:
+    returned = lookup("BP-1016", "rosa.lindgren@example.com")  # returned 2026-11-09
+    assert returned is not None
+    assert returned["refund_timing"] == {
+        "due_between": ["2026-11-16", "2026-11-18"],
+        "window_passed": True,  # TODAY is 2026-11-20
+        "policies": ["P-REFUND-TIMING"],
+    }
+    delivered = lookup("BP-1001", "ana.reyes@example.com")
+    assert delivered is not None
+    assert "refund_timing" not in delivered
