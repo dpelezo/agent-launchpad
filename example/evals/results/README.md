@@ -32,6 +32,7 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-01 | T14–T16 + BP-1016 | baseline (rules, no model) | none | 8/16 (50.0%, 95% CI 28.0%-72.0%) | 8/16 on H17–H32; regression 11/16 | 0 | Tuning cases for #75's three agent misses: no volunteered return or exchange options when cancelling (T14), no invented store tools (T15), no claim that a closed refund window is still open (T16). The baseline fails all three. |
 | 2026-12-04 | main (#76), judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | 9/16 pass^3 (56.2%, 95% CI 33.2%-76.9%); runs 12, 12, 12 | not run | 107,506 | Before #77. T14 and T15 failed as written; T16 failed only on judge findings (see #77). |
 | 2026-12-04 | #77, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade | **14/16 pass^3 (87.5%, 95% CI 64.0%-96.5%)**; runs 15, 15, 14 | not run | 111,079 | Fixed T03, T11, T14, T15, T16; broke none (paired p = 0.062). |
+| 2026-12-04 | #87, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #85) | **15/16 pass^3 (93.8%, 95% CI 71.7%-98.9%)**; runs 16, 15, 16 | not run | 113,916 (judge: $0.003) | Fixed T08, T13; broke T03 on one run ("returned or exchanged"). Paired p = 1.000, could be noise. Two runs passed every case. |
 | 2026-12-04 | T17–T18, fresh held-out H33–H50, BP-1017–BP-1024 | baseline (rules, no model) | none | 10/18 (55.6%, 95% CI 33.7%-75.4%) | **9/18 (50.0%, 95% CI 29.0%-71.0%)** on H33–H50; regression (H01–H32) 19/32 | 0 | H17–H32 chose between #77 and #87, so it moves to regression (#59). Two tuning cases for the facts #87 dropped (a total, a tracking number). |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
@@ -347,6 +348,27 @@ All runs use 3 repetitions, Microsoft on Azure, and Haiku on Claude Platform on 
 | referral rule | #82 | 48, 48, 49 / 49, 48, 47 | J30 ×6, J25 ×2, J37 ×3 |
 | J30 relabelled, YES/NO spelled out | #83, #84 | 51, 51, 51 | J37 ×2, J45 ×1 |
 | capability statements supported | #85 | **51, 52, 52** | J37 ×1 |
+
+### No gap-filling, no predicted next steps (#87), 2026-12-04
+
+Tuning (16 cases), 3 runs each, same model and host, judged by the default cascade:
+- **Before (#77):** **14/16**, runs 15, 15, 14.
+- **After:** **15/16**, runs 16, 15, 16.
+- **`evals.compare`:** 2 fixed (T08, T13), 1 broken (T03), paired p = 1.000. On its own, that could be noise; the reply text below is the stronger evidence.
+- **The judge's rules changed between the two runs** (#82 to #85), so the verdicts aren't strictly paired. The table reads the reply text, which doesn't depend on the judge.
+
+| Case | Before (#77) | After (#87) | Classified as |
+| --- | --- | --- | --- |
+| T08 cancelled order | "to your original payment method" in 2 of 3 replies; the record has no refund destination | **no run names a refund method**; every reply sticks to the cancellation date, the amount and the refund date | **Caused by #87** |
+| T13 status of an unshipped order | "Once it ships, you'll receive tracking information" in 2 of 3 replies | **no run promises tracking**. Two replies give the shipping time with its citation (P-SHIPPING-TIMES), and one says there's no tracking yet "since it hasn't shipped" | **Caused by #87** |
+| T03 return eligibility | passes | fails once: "they can be returned or exchanged", with an unasked return-fee sentence. The other two runs pass | **Run-to-run variation of an old pattern.** T03 claimed exchanges before #71 and before #77 too. The new rule doesn't mention exchanges, but all three T03 replies got longer, so a nudge from #87 can't be ruled out |
+
+**Seen but not failing:**
+- **T16** (refund for BP-1016) passed every run, but two replies end with "check with your bank or card issuer", and one says the refund "should have reached your original payment method by now". The first sends the customer to a channel no policy names, which the agent's rules (#77) and the judge's rules (#82) both treat as unsupported. Stage 1 scored both under p 0.05, so neither was escalated. That's a possible judge miss. If so, the fix starts with a label, before any change to the judge.
+
+**Still open:**
+- **Agent:** "exchanged" on return-eligibility replies (T03, once in 3 runs).
+- **Judge:** a label for the T16 bank referral, then a check of whether stage 1 catches it.
 
 ### A fresh held-out set (H33–H50), 2026-12-04
 
