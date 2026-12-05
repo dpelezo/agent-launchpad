@@ -4,9 +4,32 @@
 
 **Confidence you can measure.** agent-launchpad takes an agent idea to a live demo with a real accuracy number, in a day, on free tiers.
 
-One command will give you a working agent, a chat console, an eval set with held-out cases, CI, a daily spending cap and a deploy guide. For each decision your agent makes (which model, which router, which guard), it gives you a researched shortlist and a way to compare them on your own cases, so you choose from your own numbers.
+One command gives you a working agent, a demo chat page, an eval set with held-out cases, CI, a daily spending cap and a deploy guide. For each decision your agent makes (which model, which router, which guard), it gives you a researched shortlist and a way to compare them on your own cases, so you choose from your own numbers.
 
-> **Status:** early. The [example agent](example/) that the template will generate is [live](https://agent-launchpad-production.up.railway.app/), with Postgres, a daily dollar cap, a rate limit and an approval gate. Follow progress in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
+> **Status:** 0.1.0, early. The [example agent](example/) is what `create --all` generates, and it's [live](https://agent-launchpad-production.up.railway.app/) with Postgres, a daily dollar cap, a rate limit and an approval gate. What's next is in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
+
+## Get started
+
+You need [uv](https://docs.astral.sh/uv/) (and git, for `update`).
+
+```bash
+uvx agent-launchpad create my-agent      # asks which recipes you want
+cd my-agent
+cp .env.example .env                     # then fill in the values it lists
+uv run pytest -m unit                    # no model, no network
+```
+
+`uvx` runs it once without installing; `uv tool install agent-launchpad` keeps the `agent-launchpad` command for `add`, `update` and `eval` later.
+
+| Command | What it does |
+| --- | --- |
+| `agent-launchpad recipes` | Lists the recipes (postgres, guards, approvals, tracing, demo) and what each requires |
+| `agent-launchpad create DIR [--recipes a,b \| --all \| --core]` | A new project. Every combination of recipes passes its own lint, types and tests in CI |
+| `agent-launchpad add RECIPE...` | Adds recipes to your project, keeping your edits ([ADR 0006](docs/adr/0006-recipes-plug-in-through-hooks.md)) |
+| `agent-launchpad update` | Merges a newer template into your project three ways, keeping your edits ([ADR 0007](docs/adr/0007-update-merges-three-ways.md)) |
+| `agent-launchpad eval draft \| check \| review` | Your coding agent drafts eval cases, and you approve each one ([ADR 0008](docs/adr/0008-drafted-cases-a-person-decides.md)) |
+
+Then [adapt it to your own agent](docs/adapting.md), and [deploy it](docs/deploy.md).
 
 ## The example agent, in numbers
 
@@ -40,11 +63,11 @@ What this shows:
 
 Every run, with its interval and every movement explained, is in [the results log](example/evals/results/README.md).
 
-## What it will do
+## What it does
 
 - **Start from the eval:** example cases split into tuning and held-out sets, a scorer, and a log of every run.
 - **Protect your demo:** a daily dollar cap, a rate limit per visitor, and human approval before risky actions.
-- **Keep cost down:** prompt caching, an embedding cache, and recorded replies so tests cost nothing.
+- **Keep cost down:** recorded replies, so tests and re-scoring cost nothing. Prompt and embedding caches are planned (#6).
 - **Deploy on free tiers,** with the traps we already hit written down.
 - **Set the rules for coding agents:** AGENTS.md and skills, so Claude Code, pi and others follow the same discipline.
 

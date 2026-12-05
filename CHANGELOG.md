@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0 (2026-12-05)
+
+The first release: an eval-first agent starter that generates a tested project with the recipes you choose.
+
+### The command
+
+- `agent-launchpad create` makes a project from the template, with `--recipes`, `--all`, `--core`, or a question per recipe. Requirements are checked first (approvals needs postgres). It runs `uv lock` and prints the next steps.
+- `agent-launchpad recipes` lists the recipes and what each requires.
+- `agent-launchpad add` adds recipes to an existing project. Each new block goes next to the line it follows in the template; a block with no unique place is printed for you to paste, never guessed (#112).
+- `agent-launchpad update` merges a newer template into a project three ways with `git merge-file`, from the version in `.agent-launchpad.toml`. Conflicts keep their markers. `--check` writes nothing (ADR 0007, #113).
+- `agent-launchpad eval draft | check | review`: a coding agent drafts eval cases, the mechanical checks run with no model, and a person approves each one. A fixed hash picks the split (ADR 0008, #114).
+- Standard library only, Python 3.11+. No runtime dependencies.
+
+### The template
+
+- Five recipes plug into the core through hooks (ADR 0006): **postgres** (pool and LangGraph checkpointer), **guards** (daily dollar cap and rate limit), **approvals** (changes wait for a person), **tracing** (Langfuse over OpenTelemetry) and **demo** (a one-file chat page).
+- `example/` is the template's source and golden output (ADR 0002). CI checks that every recipe reproduces it byte for byte, and that each of the other 23 valid sets passes its own lint, Pyright strict, unit tests with an 80% floor, and Postgres integration tests (#107).
+- The example agent is a support agent for a fictional store, on GLM-5.2. Its last measured scores: 18/19 on tuning and 17/19 pass^3 on held-out cases it had never seen (89.5%, 95% CI 68.6%–97.1%), against a rule-based baseline's 8/19. It has 98 eval cases, including ten drafted with `eval draft` and approved by the owner, which haven't been run yet.
+
+### Releasing
+
+- Tags publish to TestPyPI, install back and check, then publish to PyPI after approval, with Trusted Publishing and no tokens ([docs/releasing.md](docs/releasing.md)).
