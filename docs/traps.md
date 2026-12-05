@@ -40,4 +40,4 @@ These five bugs broke helpdesk-copilot's live demo (its issue #68). Each entry g
 
 - **Symptom:** spans are created, but none ever reach Langfuse, whatever keys are set. ([helpdesk-copilot #86](https://github.com/dpelezo/helpdesk-copilot/issues/86))
 - **Cause:** `tracing.setup()` was only called by the eval scripts. The API never set up an exporter.
-- **Prevented by:** not yet in this template. Tracing comes in the next PR. That PR's test will check that the app sets up tracing at startup, logs whether it's on, and flushes queued spans at shutdown.
+- **Prevented by:** not yet in this template. Tracing is #102. Its test will check that the app sets up tracing at startup, logs whether it's on, and flushes queued spans at shutdown.

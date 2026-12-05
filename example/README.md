@@ -19,7 +19,7 @@ uv run uvicorn app.main:app --reload       # POST /chat {"message": "...", "emai
 uv run python -m app.mcp_server            # the same read-only tools over MCP (stdio)
 ```
 
-**The demo page** is at `/`: pick a sample customer and chat. It's one HTML file ([`app/static/index.html`](app/static/index.html)) that calls `/chat`, so every guard below still applies; the full console is #7.
+**The demo page** is at `/` ([live](https://agent-launchpad-production.up.railway.app/)): pick a sample customer and chat. It's one HTML file ([`app/static/index.html`](app/static/index.html)) that calls `/chat`, so every guard below still applies; the full console is #7.
 
 `/health` answers as soon as the process is up; `/ready` says when warm-up has finished and whether steps are saved to Postgres. With `DATABASE_URL` set, every `/chat` run is checkpointed under a `thread_id` that the reply returns ([`app/db.py`](app/db.py), [`app/main.py`](app/main.py)); without it, the agent runs without a checkpointer.
 

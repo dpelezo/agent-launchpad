@@ -63,6 +63,6 @@ Put the link in the root README, next to "The example agent, in numbers", so a v
 
 ## What this deploy doesn't have yet
 
-- **Tracing.** Langfuse comes in the next PR, because it needs a new dependency.
+- **Tracing** (#102). Langfuse needs a new dependency, so it comes after launch.
 - **The full console** (#7): streaming, an agent panel, and a replay mode when the API is down. That's Milestone 2. Until then, the demo page is one HTML file served by the API.
 - **More than one instance.** The rate limit is kept in memory per process. With several instances, each one counts separately. The daily cap is in Postgres, so it holds across instances.
