@@ -25,12 +25,12 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pydantic import BaseModel, Field
 
-from app import db, guards
-from app.agent import AgentReply, StoreAgent
+from app import approvals, db, guards
+from app.agent import AgentReply, Route, StoreAgent
 from app.llm import ChatClient, LLMError
 from app.store import Store, load_store
 
@@ -51,6 +51,7 @@ class Runtime:
     agents: dict[str, StoreAgent] = field(default_factory=dict[str, StoreAgent])
     ledger: guards.SpendLedger = field(default_factory=guards.MemoryLedger)
     limiter: guards.RateLimiter | None = None
+    approvals: approvals.ApprovalStore | None = None
 
     @property
     def ready(self) -> bool:
@@ -75,6 +76,9 @@ async def warm_up(runtime: Runtime) -> None:
         ledger = guards.PostgresLedger(runtime.pool)
         await ledger.setup()
         runtime.ledger = ledger
+        store = approvals.ApprovalStore(runtime.pool)
+        await store.setup()
+        runtime.approvals = store
     except Exception as error:  # reported on /ready and /chat, never raised
         runtime.error = f"{type(error).__name__}: {error}"
         logger.exception("warm-up failed")
@@ -90,6 +94,7 @@ async def shut_down(runtime: Runtime) -> None:
     runtime.agents.clear()
     runtime.ledger = guards.MemoryLedger()
     runtime.limiter = None
+    runtime.approvals = None
 
 
 @asynccontextmanager
@@ -199,4 +204,60 @@ async def chat(
             cost = pricing.cost(meter.input_tokens, meter.output_tokens)
             if cost > 0:
                 await RUNTIME.ledger.add(guards.utc_today(), cost)
+    if reply.route == Route.NEEDS_APPROVAL and thread_id and RUNTIME.approvals is not None:
+        await RUNTIME.approvals.add(thread_id, reply.order_id, request.message)
     return ChatResponse(**reply.model_dump(), thread_id=thread_id)
+
+
+class Decision(BaseModel):
+    approve: bool
+    note: str | None = Field(default=None, max_length=500)
+
+
+def approver(authorization: Annotated[str | None, Header()] = None) -> approvals.ApprovalStore:
+    """Only a person holding APPROVAL_TOKEN can list or decide approvals."""
+    token = approvals.approval_token()
+    if token is None:
+        raise HTTPException(status_code=503, detail="approvals are off: set APPROVAL_TOKEN")
+    if not approvals.token_matches(authorization, token):
+        raise HTTPException(status_code=401, detail="a valid approval token is required")
+    if RUNTIME.approvals is None:
+        raise HTTPException(status_code=503, detail="approvals need DATABASE_URL")
+    return RUNTIME.approvals
+
+
+@app.get("/approvals")
+async def list_approvals(
+    store: Annotated[approvals.ApprovalStore, Depends(approver)],
+) -> dict[str, list[dict[str, object]]]:
+    """Changes the agent paused for a person, oldest first."""
+    return {"pending": await store.pending()}
+
+
+@app.post("/approvals/{thread_id}")
+async def decide(
+    thread_id: str,
+    decision: Decision,
+    store: Annotated[approvals.ApprovalStore, Depends(approver)],
+    agent: Annotated[StoreAgent, Depends(agent_dependency)],
+) -> dict[str, object]:
+    """Approve or reject a paused change; resumes the agent's graph from Postgres."""
+    status = await store.status(thread_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail="no such approval")
+    outcome = "approved" if decision.approve else "rejected"
+    if not await store.claim(thread_id, outcome, decision.note):
+        raise HTTPException(status_code=409, detail="already decided")
+    try:
+        saved = await agent.decide(
+            thread_id,
+            {
+                "approved": decision.approve,
+                "note": decision.note,
+                "decided_at": datetime.now(UTC).isoformat(),
+            },
+        )
+    except Exception:
+        await store.release(thread_id)
+        raise
+    return {"thread_id": thread_id, "status": outcome, "approval": saved}
