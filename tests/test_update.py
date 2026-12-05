@@ -141,9 +141,13 @@ class Update(unittest.TestCase):
         (self.project / "README.md").write_text(self.readme().replace("# The old title", "# Mine"))
         before = self.readme()
         out = io.StringIO()
+
+        def planned(project: Path, from_version: str | None) -> update.Plan:
+            del project, from_version
+            return self.plan()
+
         with (
-            mock.patch.object(update, "from_pypi", self.base),
-            mock.patch.object(cli, "plan", lambda p, from_version: self.plan()),
+            mock.patch.object(cli, "plan", planned),
             contextlib.redirect_stdout(out),
         ):
             code = cli.main(["update", "--project", str(self.project), "--check"])
