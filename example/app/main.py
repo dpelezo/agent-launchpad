@@ -10,8 +10,8 @@ Lifecycle rules (#3), each one a bug we hit in helpdesk-copilot:
   They are opened by the lifespan and closed when it ends, never by a local context manager
   that closes them as soon as startup returns.
 
-`/chat` has no spending cap or rate limit yet; those arrive with #4, before the example is
-deployed anywhere public (#9).
+Guards (#4, `app/guards.py`): `/chat` checks the rate limit per visitor, then the daily
+dollar cap, before it calls the model, and adds what the call cost afterwards.
 """
 
 from __future__ import annotations
@@ -25,11 +25,11 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pydantic import BaseModel, Field
 
-from app import db
+from app import db, guards
 from app.agent import AgentReply, StoreAgent
 from app.llm import ChatClient, LLMError
 from app.store import Store, load_store
@@ -49,6 +49,8 @@ class Runtime:
     warmup: asyncio.Task[None] | None = None
     error: str | None = None
     agents: dict[str, StoreAgent] = field(default_factory=dict[str, StoreAgent])
+    ledger: guards.SpendLedger = field(default_factory=guards.MemoryLedger)
+    limiter: guards.RateLimiter | None = None
 
     @property
     def ready(self) -> bool:
@@ -70,6 +72,9 @@ async def warm_up(runtime: Runtime) -> None:
         await runtime.pool.open(wait=True, timeout=db.OPEN_TIMEOUT_SECONDS)
         runtime.checkpointer = AsyncPostgresSaver(runtime.pool)  # pyright: ignore[reportArgumentType]
         await runtime.checkpointer.setup()
+        ledger = guards.PostgresLedger(runtime.pool)
+        await ledger.setup()
+        runtime.ledger = ledger
     except Exception as error:  # reported on /ready and /chat, never raised
         runtime.error = f"{type(error).__name__}: {error}"
         logger.exception("warm-up failed")
@@ -83,6 +88,8 @@ async def shut_down(runtime: Runtime) -> None:
     runtime.pool = runtime.checkpointer = runtime.warmup = runtime.store = None
     runtime.error = None
     runtime.agents.clear()
+    runtime.ledger = guards.MemoryLedger()
+    runtime.limiter = None
 
 
 @asynccontextmanager
@@ -113,7 +120,8 @@ def get_agent() -> StoreAgent:
     key = "postgres" if RUNTIME.checkpointer is not None else "memory"
     if key not in RUNTIME.agents:
         store = RUNTIME.store or load_store()
-        RUNTIME.agents[key] = StoreAgent(ChatClient.from_env(), store, RUNTIME.checkpointer)
+        model = guards.MeteredModel(ChatClient.from_env())
+        RUNTIME.agents[key] = StoreAgent(model, store, RUNTIME.checkpointer)
     return RUNTIME.agents[key]
 
 
@@ -147,14 +155,48 @@ def ready() -> dict[str, object]:
     }
 
 
+async def guard(http: Request) -> guards.Pricing:
+    """Rate limit, then the daily cap. Refusals are fixed messages, never model text."""
+    if RUNTIME.limiter is None:
+        try:
+            RUNTIME.limiter = guards.RateLimiter.from_env()
+        except guards.GuardConfigError as error:
+            raise HTTPException(status_code=503, detail=str(error)) from None
+    visitor = guards.visitor_id(dict(http.headers), http.client.host if http.client else None)
+    if not RUNTIME.limiter.allow(visitor):
+        raise HTTPException(
+            status_code=429,
+            detail=guards.RATE_LIMITED_MESSAGE,
+            headers={"Retry-After": str(int(guards.WINDOW_SECONDS))},
+        )
+    try:
+        pricing = guards.Pricing.from_env()
+    except guards.GuardConfigError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from None
+    if await RUNTIME.ledger.spent(guards.utc_today()) >= pricing.daily_cap_usd:
+        raise HTTPException(
+            status_code=503,
+            detail=guards.CAP_REACHED_MESSAGE,
+            headers={"Retry-After": str(guards.seconds_until_midnight_utc())},
+        )
+    return pricing
+
+
 @app.post("/chat")
 async def chat(
-    request: ChatRequest, agent: Annotated[StoreAgent, Depends(agent_dependency)]
+    request: ChatRequest,
+    pricing: Annotated[guards.Pricing, Depends(guard)],
+    agent: Annotated[StoreAgent, Depends(agent_dependency)],
 ) -> ChatResponse:
     today = datetime.now(UTC).date()
     thread_id = str(uuid4()) if RUNTIME.checkpointer is not None else None
-    try:
-        reply = await agent.answer(request.message, request.email, today, thread_id)
-    except LLMError as error:
-        raise HTTPException(status_code=502, detail=f"model call failed: {error}") from None
+    with guards.metering() as meter:
+        try:
+            reply = await agent.answer(request.message, request.email, today, thread_id)
+        except LLMError as error:
+            raise HTTPException(status_code=502, detail=f"model call failed: {error}") from None
+        finally:
+            cost = pricing.cost(meter.input_tokens, meter.output_tokens)
+            if cost > 0:
+                await RUNTIME.ledger.add(guards.utc_today(), cost)
     return ChatResponse(**reply.model_dump(), thread_id=thread_id)

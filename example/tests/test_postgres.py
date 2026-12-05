@@ -5,13 +5,14 @@ postgresql://launchpad:<password>@localhost:5432/launchpad), then `uv run pytest
 """
 
 import os
+from datetime import date
 from typing import Any
 
 import httpx
 import pytest
 from psycopg import AsyncConnection
 
-from app import main
+from app import guards, main
 from tests.fakes import ScriptedModel, calls, tool_call
 
 pytestmark = [
@@ -106,3 +107,25 @@ async def test_a_connection_the_server_dropped_is_replaced_before_use(
 
         second = await http.post("/chat", json={"message": "Where is BP-1002?", "email": BEN})
         assert second.status_code == 200, second.text
+
+
+async def test_the_daily_cap_survives_a_restart(monkeypatch: pytest.MonkeyPatch) -> None:
+    test_day = date(2099, 1, 1)  # a day no real run uses, so the test owns its row
+    monkeypatch.setattr(guards, "utc_today", lambda: test_day)
+    script(monkeypatch)
+    async with await AsyncConnection.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
+        await conn.execute("DELETE FROM daily_spend WHERE day = %s", (test_day,))
+
+    async with main.lifespan(main.app):
+        assert main.RUNTIME.warmup is not None
+        await main.RUNTIME.warmup
+        await main.RUNTIME.ledger.add(test_day, 1.00)  # today's cap, spent
+
+    main.RUNTIME.agents.clear()
+    async with main.lifespan(main.app), client() as http:
+        assert main.RUNTIME.warmup is not None
+        await main.RUNTIME.warmup
+        response = await http.post("/chat", json={"message": "Where is BP-1002?", "email": BEN})
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == guards.CAP_REACHED_MESSAGE
