@@ -24,6 +24,7 @@ from uuid import uuid4
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMissingTypeStubs]
+from langgraph.types import Command, interrupt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.llm import Reply
@@ -146,6 +147,8 @@ class State(TypedDict):
     verified: dict[str, dict[str, Any]]
     result: AgentReply | None
     steps: int
+    # A person's decision on a change (#4): None until decided, or with no checkpointer.
+    approval: dict[str, Any] | None
 
 
 def system_prompt(store: Store, email: str | None, today: date) -> str:
@@ -229,6 +232,7 @@ class StoreAgent:
             "verified": {},
             "result": None,
             "steps": 0,
+            "approval": None,
         }
         configurable: dict[str, Any] = {"email": email, "today": today}
         if self._checkpointer is not None:
@@ -244,7 +248,9 @@ class StoreAgent:
         graph.add_node("tools", self._run_tools)  # pyright: ignore[reportUnknownMemberType]
         graph.add_edge(START, "model")
         graph.add_conditional_edges("model", self._after_model, ["tools", "model", END])
-        graph.add_conditional_edges("tools", self._after_tools, ["model", END])
+        graph.add_node("approval", self._await_approval)  # pyright: ignore[reportUnknownMemberType]
+        graph.add_conditional_edges("tools", self._after_tools, ["model", "approval", END])
+        graph.add_edge("approval", END)
         return graph.compile(checkpointer=self._checkpointer)  # pyright: ignore[reportUnknownMemberType]
 
     async def _call_model(self, state: State) -> dict[str, Any]:
@@ -296,7 +302,29 @@ class StoreAgent:
         }
 
     def _after_tools(self, state: State) -> str:
-        return END if state["result"] is not None or state["steps"] >= MAX_STEPS else "model"
+        result = state["result"]
+        if result is not None and result.route == Route.NEEDS_APPROVAL and self._checkpointer:
+            return "approval"
+        return END if result is not None or state["steps"] >= MAX_STEPS else "model"
+
+    @staticmethod
+    async def _await_approval(state: State) -> dict[str, Any]:
+        """Pause here until a person decides (#4). Code routes here, never the model.
+
+        The customer already has the reply ("a support agent will review it"). The graph
+        waits, saved in Postgres, until `decide` resumes it, even across a restart. This is
+        where an agent that can really change something would make the change, once approved.
+        """
+        result = state["result"]
+        order_id = result.order_id if result is not None else None
+        decision: dict[str, Any] = interrupt({"order_id": order_id})
+        return {"approval": decision}
+
+    async def decide(self, thread_id: str, decision: dict[str, Any]) -> dict[str, Any] | None:
+        """Resume a paused thread with a person's decision; returns the saved decision."""
+        config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
+        final: State = await self._graph.ainvoke(Command(resume=decision), config)  # pyright: ignore[reportUnknownMemberType]
+        return final.get("approval")
 
     def _finish(
         self, args: dict[str, Any], verified: dict[str, dict[str, Any]], calls: list[ToolCall]
