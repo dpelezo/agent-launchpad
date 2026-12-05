@@ -19,6 +19,8 @@ uv run uvicorn app.main:app --reload       # POST /chat {"message": "...", "emai
 uv run python -m app.mcp_server            # the same read-only tools over MCP (stdio)
 ```
 
+**The demo page** is at `/`: pick a sample customer and chat. It's one HTML file ([`app/static/index.html`](app/static/index.html)) that calls `/chat`, so every guard below still applies; the full console is #7.
+
 `/health` answers as soon as the process is up; `/ready` says when warm-up has finished and whether steps are saved to Postgres. With `DATABASE_URL` set, every `/chat` run is checkpointed under a `thread_id` that the reply returns ([`app/db.py`](app/db.py), [`app/main.py`](app/main.py)); without it, the agent runs without a checkpointer.
 
 **Guards** ([`app/guards.py`](app/guards.py)): `/chat` refuses with a fixed message once a visitor sends more than `RATE_LIMIT_PER_MINUTE` messages a minute (default 10), or once today's spend reaches `DAILY_CAP_USD`. Spend is priced per input and output token from `PRICE_INPUT_USD_PER_MTOK` and `PRICE_OUTPUT_USD_PER_MTOK`, kept per UTC day in Postgres so a restart doesn't reset it, and starts again at midnight UTC. The cap and prices are required: without them `/chat` won't run.
@@ -65,6 +67,8 @@ That default was measured on this example's replies, not yours. A judge is only 
 If no judge passes, look at what the misses have in common before trying more models. Here, every judge missed the labels that needed date arithmetic, and the fix was to compute the dates in code and give them to the judge (`evals/judge.py`, `computed_dates`).
 
 ## Run it
+
+To deploy it, follow [docs/deploy.md](../docs/deploy.md) (Railway with Railway Postgres) and check [docs/traps.md](../docs/traps.md).
 
 Needs [uv](https://docs.astral.sh/uv/) and Docker.
 

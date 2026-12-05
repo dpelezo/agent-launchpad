@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Iterator
+from datetime import date
 
 import httpx
 import pytest
@@ -108,3 +109,16 @@ async def test_chat_waits_for_warm_up_then_gives_up(monkeypatch: pytest.MonkeyPa
 
     assert response.status_code == 503
     assert response.json()["detail"] == "still starting up"
+
+
+async def test_the_demo_page_and_its_sample_customers() -> None:
+    async with client() as http:
+        page = await http.get("/")
+        samples = (await http.get("/demo/customers")).json()
+
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert 'fetch("/chat"' in page.text
+    store = load_store()
+    for sample in samples:  # every sample is a real customer of a real order in the store
+        assert store.lookup_order(sample["order_id"], sample["email"], date(2026, 12, 1))

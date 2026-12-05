@@ -26,10 +26,11 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pydantic import BaseModel, Field
 
-from app import approvals, db, guards
+from app import approvals, db, demo, guards
 from app.agent import AgentReply, Route, StoreAgent
 from app.llm import ChatClient, LLMError
 from app.store import Store, load_store
@@ -142,6 +143,18 @@ async def agent_dependency() -> StoreAgent:
         return get_agent()
     except LLMError as error:
         raise HTTPException(status_code=503, detail=f"model not configured: {error}") from None
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def home() -> str:
+    """The demo page: a chat that calls /chat, so every guard still applies."""
+    return demo.page()
+
+
+@app.get("/demo/customers")
+def demo_customers() -> list[demo.SampleCustomer]:
+    """Fictional customers the demo page offers to sign in as."""
+    return list(demo.SAMPLES)
 
 
 @app.get("/health")
