@@ -1,0 +1,97 @@
+"""Tests for tools/generate.py. Standard library only: `python -m unittest discover tools`."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+import generate  # noqa: E402
+
+ALL_FIVE = {"postgres", "tracing", "guards", "approvals", "demo"}
+
+
+class FilterBlocks(unittest.TestCase):
+    def test_keeps_a_chosen_block_and_its_markers(self) -> None:
+        text = "a\n# >>> recipe: guards\nb\n# <<< recipe: guards\nc\n"
+        self.assertEqual(generate.filter_blocks(text, {"guards"}), text)
+
+    def test_drops_an_unchosen_block_with_its_markers(self) -> None:
+        text = "a\n# >>> recipe: guards\nb\n# <<< recipe: guards\nc\n"
+        self.assertEqual(generate.filter_blocks(text, set()), "a\nc\n")
+
+    def test_markdown_markers(self) -> None:
+        text = "x\n<!-- >>> recipe: demo -->\ny\n<!-- <<< recipe: demo -->\n"
+        self.assertEqual(generate.filter_blocks(text, set()), "x\n")
+
+    def test_a_combined_block_needs_every_recipe(self) -> None:
+        text = "# >>> recipe: guards+postgres\nz\n# <<< recipe: guards+postgres\n"
+        self.assertEqual(generate.filter_blocks(text, {"guards"}), "")
+        self.assertEqual(generate.filter_blocks(text, {"guards", "postgres"}), text)
+
+    def test_indented_markers(self) -> None:
+        text = '    # >>> recipe: postgres\n    "psycopg",\n    # <<< recipe: postgres\n'
+        self.assertEqual(generate.filter_blocks(text, set()), "")
+
+    def test_blank_lines_left_by_a_dropped_block_are_tidied(self) -> None:
+        text = "x = 1\n\n\n# >>> recipe: a\ny = 2\n# <<< recipe: a\n\n\nz = 3\n\n\n# >>> recipe: b\n# <<< recipe: b\n"
+        self.assertEqual(generate.filter_blocks(text, set(), "f.py"), "x = 1\n\n\nz = 3\n")
+
+    def test_bad_markers_are_errors(self) -> None:
+        nested = "# >>> recipe: a\n# >>> recipe: b\n# <<< recipe: b\n# <<< recipe: a\n"
+        with self.assertRaisesRegex(generate.TemplateError, "can't nest"):
+            generate.filter_blocks(nested, set())
+        with self.assertRaisesRegex(generate.TemplateError, "never closed"):
+            generate.filter_blocks("# >>> recipe: a\n", set())
+        with self.assertRaisesRegex(generate.TemplateError, "not open"):
+            generate.filter_blocks("# >>> recipe: a\n# <<< recipe: b\n", set())
+
+
+class Recipes(unittest.TestCase):
+    def test_the_five_recipes_load(self) -> None:
+        self.assertEqual(set(generate.load_recipes()), ALL_FIVE)
+
+    def test_a_requirement_must_be_chosen_too(self) -> None:
+        recipes = generate.load_recipes()
+        with self.assertRaisesRegex(generate.TemplateError, "approvals requires postgres"):
+            generate.resolve({"approvals"}, recipes)
+        with self.assertRaisesRegex(generate.TemplateError, "unknown recipe"):
+            generate.resolve({"nope"}, recipes)
+
+    def test_a_with_file_needs_both_recipes(self) -> None:
+        recipes = generate.load_recipes()
+        files = generate.tracked_files()
+        guards_only = generate.plan({"guards"}, recipes, files)
+        both = generate.plan({"guards", "postgres"}, recipes, files)
+        self.assertIn("app/guards.py", guards_only)
+        self.assertNotIn("tests/test_guards_postgres.py", guards_only)
+        self.assertIn("tests/test_guards_postgres.py", both)
+
+
+class Generate(unittest.TestCase):
+    def test_every_recipe_reproduces_the_example(self) -> None:
+        self.assertEqual(generate.golden(), [])
+
+    def test_core_only_has_no_recipe_file_or_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "core"
+            generate.generate(set(), out, lock=False)
+            for name in ("app/db.py", "app/guards.py", "app/tracing.py", "app/demo.py"):
+                self.assertFalse((out / name).exists(), name)
+            recipes_py = (out / "app/recipes.py").read_text()
+            self.assertNotIn("RECIPES.append", recipes_py)
+            self.assertNotIn("psycopg", (out / "pyproject.toml").read_text())
+            self.assertNotIn("DAILY_CAP_USD", (out / ".env.example").read_text())
+
+    def test_the_output_folder_must_be_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "x").write_text("x")
+            with self.assertRaisesRegex(generate.TemplateError, "isn't empty"):
+                generate.generate(set(), Path(tmp), lock=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

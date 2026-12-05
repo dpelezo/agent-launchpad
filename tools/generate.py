@@ -1,0 +1,222 @@
+"""Generate an agent project from `example/` and the recipes chosen (ADR 0002, ADR 0006).
+
+`example/` is the project with every recipe. This script copies its core, the files of the
+recipes chosen, and the marked blocks of shared files that belong to those recipes:
+
+    python tools/generate.py --recipes postgres,guards --out ../my-agent
+    python tools/generate.py --all --out /tmp/all      # the same as example/
+    python tools/generate.py --golden                   # checks exactly that
+
+Standard library only. When the recipes chosen differ from `example/`'s, `uv lock` runs in
+the new project so its lock file matches its dependencies (skip with `--no-lock`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE = ROOT / "example"
+RECIPES_DIR = ROOT / "template" / "recipes"
+
+OPEN = re.compile(r"^\s*(?:#|<!--)\s*>>> recipe: ([a-z0-9_+-]+)\s*(?:-->)?\s*$")
+CLOSE = re.compile(r"^\s*(?:#|<!--)\s*<<< recipe: ([a-z0-9_+-]+)\s*(?:-->)?\s*$")
+
+
+class TemplateError(Exception):
+    """The template or the choice of recipes is invalid."""
+
+
+@dataclass(frozen=True)
+class Recipe:
+    name: str
+    description: str
+    requires: tuple[str, ...]
+    files: tuple[str, ...]
+    with_: dict[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
+
+
+def load_recipes(directory: Path = RECIPES_DIR) -> dict[str, Recipe]:
+    recipes: dict[str, Recipe] = {}
+    for path in sorted(directory.glob("*.toml")):
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        recipes[path.stem] = Recipe(
+            name=path.stem,
+            description=data["description"],
+            requires=tuple(data.get("requires", [])),
+            files=tuple(data["files"]),
+            with_={k: tuple(v) for k, v in data.get("with", {}).items()},
+        )
+    for recipe in recipes.values():
+        for other in (*recipe.requires, *recipe.with_):
+            if other not in recipes:
+                raise TemplateError(f"{recipe.name}: unknown recipe {other!r}")
+    return recipes
+
+
+def resolve(chosen: set[str], recipes: dict[str, Recipe]) -> set[str]:
+    """Check the choice: every name known and every requirement chosen too."""
+    unknown = chosen - set(recipes)
+    if unknown:
+        raise TemplateError(f"unknown recipe(s): {', '.join(sorted(unknown))}")
+    for name in sorted(chosen):
+        missing = [r for r in recipes[name].requires if r not in chosen]
+        if missing:
+            raise TemplateError(f"{name} requires {', '.join(missing)}")
+    return chosen
+
+
+def filter_blocks(text: str, chosen: set[str], where: str = "") -> str:
+    """Keep each marked block only when all of its recipes are chosen; keep the markers."""
+    out: list[str] = []
+    open_block: str | None = None
+    keep = True
+    for number, line in enumerate(text.splitlines(keepends=True), start=1):
+        opened, closed = OPEN.match(line), CLOSE.match(line)
+        if opened:
+            if open_block is not None:
+                raise TemplateError(f"{where}:{number}: blocks can't nest")
+            open_block = opened.group(1)
+            keep = all(name in chosen for name in open_block.split("+"))
+            if keep:
+                out.append(line)
+        elif closed:
+            if closed.group(1) != open_block:
+                raise TemplateError(f"{where}:{number}: closes {closed.group(1)!r}, not open")
+            if keep:
+                out.append(line)
+            open_block, keep = None, True
+        elif keep:
+            out.append(line)
+    if open_block is not None:
+        raise TemplateError(f"{where}: block {open_block!r} is never closed")
+    result = "".join(out)
+    if result != text:
+        result = tidy(result, python=where.endswith(".py"))
+    return result
+
+
+def tidy(text: str, *, python: bool) -> str:
+    """Remove the blank lines a dropped block leaves: at the end, and runs too long for Python."""
+    if python:
+        text = re.sub(r"\n{4,}", "\n\n\n", text)
+    stripped = text.rstrip("\n")
+    return stripped + "\n" if stripped else ""
+
+
+def tracked_files(source: Path = EXAMPLE) -> list[str]:
+    """The example's files as git tracks them, so caches and secrets never travel."""
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--", "."],
+        cwd=source,
+        capture_output=True,
+        check=True,
+    )
+    return sorted(name for name in result.stdout.decode().split("\0") if name)
+
+
+def plan(chosen: set[str], recipes: dict[str, Recipe], files: list[str]) -> list[str]:
+    """The example's files that belong in a project with these recipes."""
+    owner: dict[str, str] = {}
+    conditional: dict[str, tuple[str, str]] = {}
+    for recipe in recipes.values():
+        for name in recipe.files:
+            owner[name] = recipe.name
+        for other, names in recipe.with_.items():
+            for name in names:
+                conditional[name] = (recipe.name, other)
+    for name in [*owner, *conditional]:
+        if name not in files:
+            raise TemplateError(f"a manifest lists {name}, which isn't in example/")
+    keep: list[str] = []
+    for name in files:
+        if name in conditional:
+            recipe, other = conditional[name]
+            if recipe in chosen and other in chosen:
+                keep.append(name)
+        elif name not in owner or owner[name] in chosen:
+            keep.append(name)
+    return keep
+
+
+def generate(chosen: set[str], out: Path, *, lock: bool = True, source: Path = EXAMPLE) -> None:
+    recipes = load_recipes()
+    resolve(chosen, recipes)
+    if out.exists() and any(out.iterdir()):
+        raise TemplateError(f"{out} isn't empty")
+    for name in plan(chosen, recipes, tracked_files(source)):
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        raw = (source / name).read_bytes()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            target.write_bytes(raw)
+        else:
+            target.write_text(filter_blocks(text, chosen, name), encoding="utf-8", newline="")
+        shutil.copymode(source / name, target)
+    if lock and chosen != set(recipes):
+        subprocess.run(["uv", "lock", "--quiet"], cwd=out, check=True)
+
+
+def golden() -> list[str]:
+    """Generate with every recipe and list every way it differs from example/."""
+    recipes = load_recipes()
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "all"
+        generate(set(recipes), out, lock=False)
+        expected = tracked_files()
+        produced = sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())
+        problems = [f"missing: {n}" for n in sorted(set(expected) - set(produced))]
+        problems += [f"extra: {n}" for n in sorted(set(produced) - set(expected))]
+        problems += [
+            f"differs: {n}"
+            for n in sorted(set(expected) & set(produced))
+            if (out / n).read_bytes() != (EXAMPLE / n).read_bytes()
+        ]
+        return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--recipes", default="", help="comma-separated recipe names")
+    parser.add_argument("--all", action="store_true", help="every recipe (example/ itself)")
+    parser.add_argument("--out", type=Path, help="an empty or new folder")
+    parser.add_argument("--no-lock", action="store_true", help="don't run `uv lock`")
+    parser.add_argument("--golden", action="store_true", help="check --all reproduces example/")
+    parser.add_argument("--list", action="store_true", help="list the recipes and exit")
+    args = parser.parse_args(argv)
+    try:
+        recipes = load_recipes()
+        if args.list:
+            for recipe in recipes.values():
+                needs = f" (requires {', '.join(recipe.requires)})" if recipe.requires else ""
+                print(f"{recipe.name}{needs}: {recipe.description}")
+            return 0
+        if args.golden:
+            problems = golden()
+            for problem in problems:
+                print(problem)
+            print("golden: OK" if not problems else f"golden: {len(problems)} difference(s)")
+            return 1 if problems else 0
+        if args.out is None:
+            parser.error("--out is required")
+        chosen = set(recipes) if args.all else {n for n in args.recipes.split(",") if n}
+        generate(chosen, args.out, lock=not args.no_lock)
+    except TemplateError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    print(f"generated {args.out} with: {', '.join(sorted(chosen)) or 'core only'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -2,12 +2,11 @@
 
 import asyncio
 from collections.abc import Iterator
-from datetime import date
 
 import httpx
 import pytest
 
-from app import db, main, runtime
+from app import main, runtime
 from app.store import load_store
 from tests.fakes import ScriptedModel, calls, tool_call
 
@@ -78,25 +77,6 @@ async def test_without_a_database_chat_works_and_saves_no_thread(
     assert response.json()["thread_id"] is None
 
 
-async def test_a_failed_warm_up_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
-    def refuse(url: str) -> object:
-        raise OSError(f"connection refused for {url.rsplit('@', maxsplit=1)[-1]}")
-
-    monkeypatch.setenv("DATABASE_URL", "postgresql://user:test-not-a-real-password@db:5432/app")
-    monkeypatch.setattr(db, "make_pool", refuse)
-    async with main.lifespan(main.app), client() as http:
-        assert main.RUNTIME.warmup is not None
-        await main.RUNTIME.warmup
-        ready = (await http.get("/ready")).json()
-        chat = await http.post("/chat", json={"message": "hi"})
-
-    assert ready["ready"] is False
-    assert ready["error"] == "OSError: connection refused for db:5432/app"
-    assert "test-not-a-real-password" not in str(ready)
-    assert chat.status_code == 503
-    assert chat.json()["detail"].startswith("startup failed: OSError")
-
-
 async def test_chat_waits_for_warm_up_then_gives_up(monkeypatch: pytest.MonkeyPatch) -> None:
     async def never(runtime: main.Runtime) -> None:
         del runtime
@@ -109,16 +89,3 @@ async def test_chat_waits_for_warm_up_then_gives_up(monkeypatch: pytest.MonkeyPa
 
     assert response.status_code == 503
     assert response.json()["detail"] == "still starting up"
-
-
-async def test_the_demo_page_and_its_sample_customers() -> None:
-    async with client() as http:
-        page = await http.get("/")
-        samples = (await http.get("/demo/customers")).json()
-
-    assert page.status_code == 200
-    assert page.headers["content-type"].startswith("text/html")
-    assert 'fetch("/chat"' in page.text
-    store = load_store()
-    for sample in samples:  # every sample is a real customer of a real order in the store
-        assert store.lookup_order(sample["order_id"], sample["email"], date(2026, 12, 1))

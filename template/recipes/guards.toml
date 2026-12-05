@@ -1,0 +1,7 @@
+description = "Guards: a daily dollar cap and a rate limit per visitor, checked before the model is called (#4)."
+requires = []
+files = ["app/guards.py", "tests/test_guards.py"]
+
+[with]
+# Kept only when the named recipe is chosen too.
+postgres = ["tests/test_guards_postgres.py"]

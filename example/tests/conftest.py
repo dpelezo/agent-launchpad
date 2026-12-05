@@ -1,3 +1,6 @@
+"""Fixtures every test gets."""
+
+# >>> recipe: guards
 from collections.abc import Iterator
 
 import pytest
@@ -18,3 +21,6 @@ def guard_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield
     guards.RECIPE.ledger = guards.MemoryLedger()
     guards.RECIPE.limiter = None
+
+
+# <<< recipe: guards
