@@ -1,9 +1,26 @@
 # 0004: A cascade judge: a decision model first, a chat model for its close calls
 
-- **Status:** accepted (2026-11-30). Amended 2026-11-30: the example's default judge, with a known caveat (see below). Amended 2026-12-04: a wider band goes to stage 2
+- **Status:** accepted (2026-11-30). Amended 2026-11-30: the example's default judge, with a known caveat (see below). Amended 2026-12-04: a wider band goes to stage 2, and the judge's rules cover referrals (#82, #92)
 - **Date:** 2026-11-30
 - **Builds on:** [ADR 0003](0003-the-judge-is-chosen-by-measurement.md), decision 5 ("Not decided yet: a cascade")
 - **Evidence:** results PRs #45, #60, #62, and the "The judge" section of `example/evals/results/README.md`
+
+## Where this stands (2026-12-04)
+
+The sections below are kept as written, so the history reads in order. Today:
+
+- **Default judge:** `cascade:microsoft/microsoft-decision-1.1+chat:anthropic/claude-haiku-5.5`.
+  - Microsoft on Azure (pinned with `DECISIONS_EXTRA_BODY`) scores every reply.
+  - Haiku on Anthropic (pinned with `JUDGE_CHAT_EXTRA_BODY`) decides every score with **0.1 < p < 0.9**.
+- **Measured:** **165/168** on 56 hand labels over three runs (55, 55, 55). Stage 2 decides about 1 label in 6, and the judge costs about $0.09 per 1,000 replies.
+- **Its rules,** in `evals/judge.py`, beyond the original question:
+  - a referral claims the channel exists, so it's supported only if a policy names it (#82). That covers parties outside the store too, except the carrier the order record names (#92);
+  - what the assistant says it can or can't do is supported (#85);
+  - YES and NO are spelled out for the chat judge (#84).
+- **Known caveat:** J37, a reply that draws an inference from a policy instead of stating it. Every miss is J37, which now misses on every run. It's listed with the example's other [known limitations](../../example/evals/results/README.md#known-limitations).
+- **Known gaps, documented and not fixed:**
+  - The judge sees computed return windows and arrival dates, not refund windows.
+  - Stage 2's 2,048-token cap once cut off a long reasoning trace, which left one reply unchecked (counted as a fail).
 
 ## Context
 
@@ -36,7 +53,7 @@ Every judge catches a wrong number or date (J38, J40, J42 at p ≥ 0.99; J25 and
 The default judge may be a **cascade** of two judges:
 
 1. **Stage 1, a decision model,** scores every reply. If its score is at least 0.3 from 0.5, that score is the verdict.
-2. **Stage 2, a chat-model judge,** decides only the replies stage 1 is unsure of (p between 0.2 and 0.8). It uses the existing chat judge prompt in `evals/judge.py`, which checks claim by claim and answers YES or NO on the last line. It gets the same context as stage 1, including the dates computed in code (#46).
+2. **Stage 2, a chat-model judge,** decides only the replies stage 1 is unsure of (p between 0.2 and 0.8; widened to 0.1–0.9 by the 2026-12-04 amendment). It uses the existing chat judge prompt in `evals/judge.py`, which checks claim by claim and answers YES or NO on the last line. It gets the same context as stage 1, including the dates computed in code (#46).
 
 The cascade is qualified **as a unit**, the same way as any judge:
 
@@ -80,7 +97,7 @@ The cascade is qualified **as a unit**, the same way as any judge:
 - **Our default is a worked example, not a recommendation for your agent.** A judge is only as good as it is on your replies. A generated project should screen and confirm its own judges with judge-check, on its own labels.
 - **Known caveat:** on replies that draw an inference from a policy instead of stating it, such as J37, the judge can go either way between runs. Read a judge failure on that kind of sentence before you trust it.
 - **Bar 1 is unchanged** for every other choice. This exception covers this default only, and it's written down here, not implied.
-- **Host pins:** Microsoft is pinned to Azure (`DECISIONS_EXTRA_BODY`). Haiku answered from one host, "Claude Platform on AWS", and `JUDGE_CHAT_EXTRA_BODY` can pin it.
+- **Host pins:** Microsoft is pinned to Azure (`DECISIONS_EXTRA_BODY`). Haiku answered from one host, "Claude Platform on AWS", and `JUDGE_CHAT_EXTRA_BODY` can pin it. *Later (2026-12-04): unpinned, stage 2 was served by Google, Amazon Bedrock and Anthropic on single calls across three runs, so it is now pinned to Anthropic.*
 
 **Next:** re-run the judged held-out with this default, as step 4 above says.
 

@@ -1,6 +1,6 @@
 # 0003: The judge is chosen by measurement, like any other default
 
-- **Status:** accepted
+- **Status:** accepted. Decision 4 (GLM-5.2 stays the default) is superseded: the default judge is now the cascade in [ADR 0004](0004-a-cascade-judge-for-close-calls.md). The rest stands.
 - **Date:** 2026-11-30
 - **Pull requests:** #16 to #23 (what we learned), and the one adding this record (the decision)
 
