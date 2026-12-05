@@ -45,12 +45,14 @@ class Update(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
         self.asked: list[tuple[str, set[str]]] = []
+        self.names: list[str] = []
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def base(self, version: str, recipes: set[str]) -> dict[str, bytes]:
+    def base(self, version: str, recipes: set[str], name: str) -> dict[str, bytes]:
         self.asked.append((version, recipes))
+        self.names.append(name)
         return older()
 
     def plan(self) -> update.Plan:
@@ -121,6 +123,31 @@ class Update(unittest.TestCase):
         changes = self.plan()
         self.assertEqual(self.asked, [])
         self.assertEqual(changes.base_version, changes.new_version)
+
+    def test_a_project_from_0_1_0_has_the_default_name(self) -> None:
+        self.plan()
+        self.assertEqual(self.names, [generate.DEFAULT_NAME])
+
+    def test_a_named_project_keeps_its_name_through_an_update(self) -> None:
+        for path in ("pyproject.toml", "app/telemetry.py"):  # as if created as "shop"
+            target = self.project / path
+            target.write_text(target.read_text().replace('"launchpad-example"', '"shop"'))
+        (self.project / ".agent-launchpad.toml").write_text(f'template = "{OLD}"\nname = "shop"\n')
+
+        def named_base(version: str, recipes: set[str], name: str) -> dict[str, bytes]:
+            self.names.append(name)
+            files = older()
+            for path in ("pyproject.toml", "app/telemetry.py"):
+                files[path] = files[path].replace(b'"launchpad-example"', f'"{name}"'.encode())
+            files[".agent-launchpad.toml"] = f'template = "{OLD}"\nname = "{name}"\n'.encode()
+            return files
+
+        changes = update.plan(self.project, base_provider=named_base)
+        update.apply(self.project, changes, lock=False)
+        self.assertEqual(self.names, ["shop"])
+        self.assertTrue(changes.clean)
+        self.assertIn('name = "shop"', (self.project / "pyproject.toml").read_text())
+        self.assertEqual(generate.name_of(self.project), "shop")
 
     def test_without_the_version_file_from_is_needed(self) -> None:
         (self.project / ".agent-launchpad.toml").unlink()

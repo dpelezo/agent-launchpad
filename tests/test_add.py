@@ -81,6 +81,13 @@ class Add(unittest.TestCase):
                     self.assertEqual(snapshot(made), snapshot(expected))
         self.assertGreater(checked, 40)
 
+    def test_a_named_project_keeps_its_name(self) -> None:
+        made, expected = self.root / "a", self.root / "b"
+        generate.generate(set(), made, lock=False, name="shop")
+        generate.generate({"guards"}, expected, lock=False, name="shop")
+        add.add(made, {"guards"}, lock=False)
+        self.assertEqual(snapshot(made), snapshot(expected))
+
     def test_the_users_edits_are_kept(self) -> None:
         project = self.root / "p"
         generate.generate({"postgres"}, project, lock=False)

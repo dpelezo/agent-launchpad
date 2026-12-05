@@ -81,6 +81,27 @@ class Recipes(unittest.TestCase):
         self.assertIn("tests/test_guards_postgres.py", both)
 
 
+class Names(unittest.TestCase):
+    def test_the_name_is_in_each_name_file_exactly_once(self) -> None:
+        files = generate.render(set())
+        for path in generate.NAME_FILES:
+            self.assertEqual(files[path].count(b'"launchpad-example"'), 1, path)
+
+    def test_a_name_replaces_it_in_those_files_only(self) -> None:
+        default, named = generate.render(set()), generate.render(set(), name="shop")
+        changed = {p for p in default if default[p] != named[p]}
+        self.assertEqual(changed, set(generate.NAME_FILES))
+        for path in generate.NAME_FILES:
+            self.assertIn(b'"shop"', named[path])
+
+    def test_project_names(self) -> None:
+        self.assertEqual(generate.project_name("My Agent"), "my-agent")
+        self.assertEqual(generate.project_name("  shop_bot.v2 "), "shop-bot-v2")
+        for bad in ("", "!!!", "---"):
+            with self.assertRaises(generate.TemplateError):
+                generate.project_name(bad)
+
+
 class Generate(unittest.TestCase):
     def test_every_recipe_reproduces_the_example(self) -> None:
         self.assertEqual(generate.golden(), [])

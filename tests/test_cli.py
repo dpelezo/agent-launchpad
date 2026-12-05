@@ -70,14 +70,33 @@ class Create(unittest.TestCase):
         self.assertEqual(self.chosen(), {"guards", "demo"})
         self.assertIn("uv run uvicorn app.main:app", out)
 
-    def test_all_reproduces_the_example(self) -> None:
-        code, out, _ = run("create", str(self.out), "--all")
+    def test_all_with_the_default_name_reproduces_the_example(self) -> None:
+        code, out, _ = run("create", str(self.out), "--all", "--name", "launchpad-example")
         self.assertEqual(code, 0)
         for name in generate.tracked_files():
             self.assertEqual(
                 (self.out / name).read_bytes(), (generate.EXAMPLE / name).read_bytes(), name
             )
         self.assertIn("docker compose up --build", out)
+
+    def test_the_name_comes_from_the_folder(self) -> None:
+        out = Path(self.tmp.name) / "My Support Agent"
+        code, text, _ = run("create", str(out), "--core", "--no-lock")
+        self.assertEqual(code, 0)
+        self.assertIn('name = "my-support-agent"', (out / "pyproject.toml").read_text())
+        self.assertIn('SERVICE = "my-support-agent"', (out / "app/telemetry.py").read_text())
+        self.assertEqual(generate.name_of(out), "my-support-agent")
+        self.assertIn("Created my-support-agent", text)
+
+    def test_name_flag_and_a_bad_name(self) -> None:
+        code, _, _ = run("create", str(self.out), "--core", "--no-lock", "--name", "Shop Bot")
+        self.assertEqual(code, 0)
+        self.assertEqual(generate.name_of(self.out), "shop-bot")
+        other = Path(self.tmp.name) / "other"
+        code, _, err = run("create", str(other), "--core", "--no-lock", "--name", "!!!")
+        self.assertEqual(code, 2)
+        self.assertIn("--name", err)
+        self.assertFalse(other.exists())
 
     def test_core(self) -> None:
         code, _, _ = run("create", str(self.out), "--core", "--no-lock")

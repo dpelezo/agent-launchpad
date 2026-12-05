@@ -39,6 +39,32 @@ OPEN = re.compile(r"^\s*(?:#|<!--)\s*>>> recipe: ([a-z0-9_+-]+)\s*(?:-->)?\s*$")
 CLOSE = re.compile(r"^\s*(?:#|<!--)\s*<<< recipe: ([a-z0-9_+-]+)\s*(?:-->)?\s*$")
 
 
+DEFAULT_NAME = "launchpad-example"
+# The project's name appears, quoted, exactly once in each of these files (a test checks it).
+NAME_FILES = ("pyproject.toml", "app/telemetry.py", ".agent-launchpad.toml")
+PROJECT_FILE = ".agent-launchpad.toml"
+NAME_RULE = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
+
+
+def project_name(text: str) -> str:
+    """A valid project name from a folder name or what the user typed: "My Agent" -> my-agent."""
+    name = re.sub(r"[^a-z0-9]+", "-", text.strip().lower()).strip("-")
+    if not NAME_RULE.match(name):
+        raise TemplateError(f"{text!r} doesn't make a project name; pass --name, e.g. my-agent")
+    return name
+
+
+def name_of(project: Path) -> str:
+    """The name a generated project records; projects from 0.1.0 have none, so the default."""
+    path = project / PROJECT_FILE
+    if not path.is_file():
+        return DEFAULT_NAME
+    try:
+        return str(tomllib.loads(path.read_text(encoding="utf-8")).get("name", DEFAULT_NAME))
+    except tomllib.TOMLDecodeError as error:
+        raise TemplateError(f"{PROJECT_FILE} isn't valid TOML: {error}") from error
+
+
 class TemplateError(Exception):
     """The template or the choice of recipes is invalid."""
 
@@ -172,24 +198,36 @@ def plan(chosen: set[str], recipes: dict[str, Recipe], files: list[str]) -> list
     return keep
 
 
-def render(chosen: set[str], source: Path = EXAMPLE) -> dict[str, bytes]:
+def render(chosen: set[str], source: Path = EXAMPLE, name: str = DEFAULT_NAME) -> dict[str, bytes]:
     """The project's files for these recipes, by relative path, without writing them."""
     recipes = load_recipes()
     resolve(chosen, recipes)
     files: dict[str, bytes] = {}
-    for name in plan(chosen, recipes, tracked_files(source)):
-        raw = (source / name).read_bytes()
+    for path in plan(chosen, recipes, tracked_files(source)):
+        raw = (source / path).read_bytes()
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
-            files[name] = raw
+            files[path] = raw
         else:
-            files[name] = filter_blocks(text, chosen, name).encode("utf-8")
+            files[path] = filter_blocks(text, chosen, path).encode("utf-8")
+    if name != DEFAULT_NAME:
+        for path in NAME_FILES:
+            if path in files:
+                quoted = files[path].decode("utf-8").replace(f'"{DEFAULT_NAME}"', f'"{name}"')
+                files[path] = quoted.encode("utf-8")
     return files
 
 
-def generate(chosen: set[str], out: Path, *, lock: bool = True, source: Path = EXAMPLE) -> None:
-    files = render(chosen, source)  # validates the choice before anything is written
+def generate(
+    chosen: set[str],
+    out: Path,
+    *,
+    lock: bool = True,
+    source: Path = EXAMPLE,
+    name: str = DEFAULT_NAME,
+) -> None:
+    files = render(chosen, source, name)  # validates the choice before anything is written
     if out.exists() and any(out.iterdir()):
         raise TemplateError(f"{out} isn't empty")
     for name, content in files.items():
@@ -197,7 +235,8 @@ def generate(chosen: set[str], out: Path, *, lock: bool = True, source: Path = E
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
         shutil.copymode(source / name, target)
-    if lock and chosen != set(load_recipes()):
+    # example/'s lock fits only every recipe under the default name; anything else re-locks.
+    if lock and (chosen != set(load_recipes()) or name != DEFAULT_NAME):
         subprocess.run(["uv", "lock", "--quiet"], cwd=out, check=True)
 
 
