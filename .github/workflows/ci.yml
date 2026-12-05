@@ -112,6 +112,33 @@ jobs:
         if: always()
         run: docker compose down --volumes
 
+  template:
+    name: template (golden and core only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: example/uv.lock
+      - name: Generator tests
+        run: uv run --no-project --python 3.14 python -m unittest discover tools -v
+      - name: Every recipe reproduces example/, file for file
+        run: uv run --no-project --python 3.14 python tools/generate.py --golden
+      - name: Generate a core-only project
+        run: uv run --no-project --python 3.14 python tools/generate.py --out "$RUNNER_TEMP/core"
+      - name: Core only passes lint, types and unit tests
+        working-directory: ${{ runner.temp }}/core
+        run: |
+          uv sync --locked
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pyright
+          uv run pytest -m unit --cov-fail-under=80
+
   workflows:
     name: workflow audit (zizmor)
     runs-on: ubuntu-latest

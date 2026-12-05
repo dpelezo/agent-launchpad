@@ -1,0 +1,3 @@
+description = "Approvals: changes pause in Postgres until a person decides (#4)."
+requires = ["postgres"]
+files = ["app/approvals.py", "tests/test_approvals.py", "tests/test_approvals_postgres.py"]

@@ -1,0 +1,3 @@
+description = "Tracing: one Langfuse trace per chat and per approval, over OpenTelemetry (#102)."
+requires = []
+files = ["app/tracing.py", "tests/test_tracing.py"]

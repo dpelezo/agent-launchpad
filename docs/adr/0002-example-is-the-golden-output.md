@@ -1,6 +1,6 @@
 # ADR 0002: The example project is the template's golden output
 
-- Status: accepted
+- Status: accepted, amended 2026-12-04 (see Amendment)
 - Date: 2026-11-29
 
 ## Context
@@ -20,3 +20,12 @@ A template also needs a test that proves what it generates is correct, not just 
 - `example/` is never edited by hand once the template exists; it is regenerated, and the diff is reviewed like code.
 - The example stays runnable and deployable on its own, so its live demo is always the real output of the template.
 - Until Milestone 3, development commands run from `example/`.
+
+## Amendment (2026-12-04): `example/` is also the source
+
+The first decision assumed a separate template that renders `example/`. Two copies of every file would drift, and every change would be made twice. Instead:
+
+- `example/` is the template's source as well as its golden output: it is the project with every recipe.
+- Each recipe has a manifest in `template/recipes/<name>.toml` listing the files it owns in `example/`, the recipes it requires, and files kept only alongside another recipe. Lines a recipe owns inside shared files sit between `>>> recipe: NAME` and `<<< recipe: NAME` markers, which stay in the output.
+- `tools/generate.py` (standard library only) cuts a project out of `example/` for any valid set of recipes and runs `uv lock` when the set differs. CI checks that every recipe gives back `example/` file for file, and that the core-only project passes lint, types and unit tests.
+- `example/` is edited directly again, and the golden check now guards the manifests and markers rather than a second copy. The `create` command (Milestone 3) will wrap the generator.

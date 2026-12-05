@@ -1,0 +1,3 @@
+description = "Demo page: a one-file chat at / with sample fictional customers."
+requires = []
+files = ["app/demo.py", "app/static/index.html", "tests/test_demo.py"]

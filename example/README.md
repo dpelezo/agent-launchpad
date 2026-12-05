@@ -4,7 +4,7 @@ This folder is what `agent-launchpad create` will generate: a complete, standalo
 
 It's a support agent for **Brightpath Outfitters**, a fictional outdoor store: it looks up orders (only when the email matches), answers return and shipping policy questions with citations, sends cancellations and address changes to a person for approval, and declines anything else. The store's data is in [`data/store.json`](data/store.json); every name and email in it is made up.
 
-The eval came first, then the agent. To build your own agent from this one, see [Adapting the example](../docs/adapting.md). Guards, background jobs, caching and the console arrive with the other Milestone 1 issues.
+The eval came first, then the agent. To build your own agent from this one, see [Adapting the example](../docs/adapting.md).
 
 ## How it's put together
 
@@ -23,16 +23,28 @@ uv run uvicorn app.main:app --reload       # POST /chat {"message": "...", "emai
 uv run python -m app.mcp_server            # the same read-only tools over MCP (stdio)
 ```
 
+<!-- >>> recipe: demo -->
 **The demo page** is at `/` ([live](https://agent-launchpad-production.up.railway.app/)): pick a sample customer and chat. It's one HTML file ([`app/static/index.html`](app/static/index.html)) that calls `/chat`, so every guard below still applies; the full console is #7.
 
-`/health` answers as soon as the process is up; `/ready` says when warm-up has finished and whether steps are saved to Postgres. With `DATABASE_URL` set, every `/chat` run is checkpointed under a `thread_id` that the reply returns ([`app/db.py`](app/db.py), [`app/runtime.py`](app/runtime.py)); without it, the agent runs without a checkpointer.
+<!-- <<< recipe: demo -->
+`/health` answers as soon as the process is up; `/ready` says when warm-up has finished and whether steps are saved to Postgres.
 
+<!-- >>> recipe: postgres -->
+With `DATABASE_URL` set, every `/chat` run is checkpointed under a `thread_id` that the reply returns ([`app/db.py`](app/db.py), [`app/runtime.py`](app/runtime.py)); without it, the agent runs without a checkpointer.
+<!-- <<< recipe: postgres -->
+
+<!-- >>> recipe: guards -->
 **Guards** ([`app/guards.py`](app/guards.py)): `/chat` refuses with a fixed message once a visitor sends more than `RATE_LIMIT_PER_MINUTE` messages a minute (default 10), or once today's spend reaches `DAILY_CAP_USD`. Spend is priced per input and output token from `PRICE_INPUT_USD_PER_MTOK` and `PRICE_OUTPUT_USD_PER_MTOK`, kept per UTC day in Postgres so a restart doesn't reset it, and starts again at midnight UTC. The cap and prices are required: without them `/chat` won't run.
 
+<!-- <<< recipe: guards -->
+<!-- >>> recipe: tracing -->
 **Tracing** ([`app/tracing.py`](app/tracing.py)): with `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` set, every `/chat` and approval is one trace in Langfuse, sent over OpenTelemetry: the route, the order looked up, citations, tokens and cost per model call. Messages and replies go in only with `TRACE_CONTENT=1`; the customer's email and configured secrets never do.
 
+<!-- <<< recipe: tracing -->
+<!-- >>> recipe: approvals -->
 **Approval gate** ([`app/approvals.py`](app/approvals.py)): when the agent answers a cancellation or address change it can make, code (never the model) pauses its graph in Postgres. The customer gets the reply at once; a person with `APPROVAL_TOKEN` lists pending changes with `GET /approvals` and decides with `POST /approvals/{thread_id}` (`{"approve": true}`), which resumes the graph, even after a restart. Reads never pause. Without `DATABASE_URL`, nothing pauses.
 
+<!-- <<< recipe: approvals -->
 ## The eval
 
 88 cases in [`evals/cases/`](evals/cases/): 19 for tuning, 19 held out and never tuned against (H51–H69), and 50 regression cases (H01–H50, earlier held-out sets that have since steered tuning, #59). A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
