@@ -12,7 +12,7 @@ One command will give you a working agent, a chat console, an eval set with held
 
 **[Try the live demo →](https://agent-launchpad-production.up.railway.app/)** Pick a sample customer and ask about an order; under each reply, "How it answered" shows what the agent looked up and cited.
 
-The [example](example/) is a support agent for a fictional outdoor store, running on the open model GLM-5.2. Every change to it was measured twice: on the cases it was tuned on, and on held-out cases it had never seen. A case counts only if it passes on all 3 runs (pass^3). The held-out set was replaced three times, each time it had helped decide what to tune, and each new set was harder than the last. After the last change (#94), on the current set (H51–H69):
+The [example](example/) is a support agent for a fictional outdoor store, running on the open model GLM-5.2. Every change to it was measured twice: on the cases it was tuned on, and on held-out cases it had never seen. A case counts only if it passes on all 3 runs (pass^3). The held-out set was replaced three times, each time it had helped decide what to tune, and each new set was harder than the last. After the last change (#94), on the held-out set it was measured on (H51–H69; H70–H74 were added later and haven't been run):
 
 | Cases | Result |
 | --- | --- |

@@ -47,11 +47,11 @@ With `DATABASE_URL` set, every `/chat` run is checkpointed under a `thread_id` t
 <!-- <<< recipe: approvals -->
 ## The eval
 
-88 cases in [`evals/cases/`](evals/cases/): 19 for tuning, 19 held out and never tuned against (H51–H69), and 50 regression cases (H01–H50, earlier held-out sets that have since steered tuning, #59). A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
+98 cases in [`evals/cases/`](evals/cases/): 24 for tuning, 24 held out and never tuned against (H51–H74), and 50 regression cases (H01–H50, earlier held-out sets that have since steered tuning, #59). T20–T24 and H70–H74 were drafted by a coding agent and approved one by one by the owner (#115, ADR 0008); no agent has been run on them yet. A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
 
 **Adding cases:** your coding agent drafts them and you decide ([`evals/DRAFTING.md`](evals/DRAFTING.md), ADR 0008). `uv run python -m evals.drafts check` runs the free checks, and `uv run python -m evals.drafts review` asks you to approve, edit or skip each draft. A fixed hash of the message picks its split.
 
-**Where it stands (#94):** 18/19 on tuning (94.7%, 95% CI 75.4%–99.1%) and 17/19 on the held-out set (89.5%, 95% CI 68.6%–97.1%), against the baseline's 8/19 on the same held-out cases (its single, unjudged run, so if anything generous to the baseline). Tuning stopped there by a written stop rule. What's left is in the [known limitations](evals/results/README.md#known-limitations).
+**Where it stands (#94, before #115's cases):** 18/19 on tuning (94.7%, 95% CI 75.4%–99.1%) and 17/19 on the held-out set (89.5%, 95% CI 68.6%–97.1%), against the baseline's 8/19 on the same held-out cases (its single, unjudged run, so if anything generous to the baseline). Tuning stopped there by a written stop rule. What's left is in the [known limitations](evals/results/README.md#known-limitations).
 
 ```bash
 uv run python -m evals.run --split heldout                # free: the baseline needs no model

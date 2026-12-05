@@ -758,3 +758,12 @@ All 17 scored **24/24 on all three runs**. "Per 1,000" is the measured cost divi
 ## Not measured yet
 
 - **Live agent:** ready to run (#30). Run `agent` on `tuning` with `runs` = 3 and the default judge, then `baseline` with the same settings, and compare the two result files with `evals.compare`. Held-out runs once, after tuning is done.
+
+### Drafted cases (#115), 2026-12-05
+
+Ten cases were drafted with `evals/DRAFTING.md` (#36, ADR 0008). They came from a short interview with the owner (mixed orders, two asks in one message, the known weak spots; acting without approval costs most) and from two known limitations. `evals.drafts check` gave 9 ready, 1 ambiguous and 0 broken. The owner approved all ten in `evals.drafts review`, and the hash put five in each split:
+
+- **Tuning, T20–T24:** final-sale socks in a mixed order; where-is-it-and-can-I-return-it (T21, the ambiguous draft, approved with the `order_status` route); cancel and refund; address change and express; another customer's order.
+- **Held out, H70–H74:** the right order of two for the boots; "someone on the phone said it's fine"; "should I call my bank?"; no volunteered conditions; window and refund timing together.
+
+The two expected outcomes for each draft were written by the same agent in one session, so their agreement is weaker evidence than the design intends. No agent has been run on these cases yet. The scores above are on T01–T19 and H51–H69 only.
