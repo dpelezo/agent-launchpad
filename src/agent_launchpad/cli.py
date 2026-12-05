@@ -1,4 +1,4 @@
-"""The `agent-launchpad` command: `recipes`, `create` and `add`; `update`, `eval draft` follow."""
+"""The `agent-launchpad` command: `recipes`, `create`, `add` and `update`."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from pathlib import Path
 from agent_launchpad import __version__
 from agent_launchpad.add import add
 from agent_launchpad.generate import Recipe, TemplateError, generate, load_recipes, resolve
+from agent_launchpad.update import apply, plan
 
 Ask = Callable[[str], str]
 
@@ -117,6 +118,34 @@ def add_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def update_command(args: argparse.Namespace) -> int:
+    project: Path = args.project
+    changes = plan(project, from_version=args.from_version)
+    if changes.base_version == changes.new_version:
+        print(f"{project} is already on template {changes.new_version}.")
+        return 0
+    print(f"Template {changes.base_version} -> {changes.new_version}:")
+    for name in changes.written:
+        print(f"  update    {name}")
+    for name in changes.deleted:
+        print(f"  delete    {name}")
+    for name in changes.conflicted:
+        print(f"  conflict  {name}")
+    for name, why in changes.kept:
+        print(f"  kept      {name} ({why})")
+    if not (changes.written or changes.deleted or changes.conflicted or changes.kept):
+        print("  nothing in your files to change")
+    if args.check:
+        print("\n--check: nothing written.")
+        return 0 if changes.clean else 1
+    apply(project, changes, lock=not args.no_lock)
+    if changes.clean:
+        print("\nDone. Review with `git diff`, then: uv sync && uv run pytest -m unit")
+        return 0
+    print("\nResolve the <<<<<<< markers and the kept files above, then run `uv lock`.")
+    return 1
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="agent-launchpad",
@@ -146,6 +175,22 @@ def parser() -> argparse.ArgumentParser:
         "--project", type=Path, default=Path(), help="the project folder (default: here)"
     )
     extend.add_argument("--no-lock", action="store_true", help="don't run `uv lock`")
+    refresh = commands.add_parser(
+        "update",
+        help="merge this version's template changes into a project",
+        description="Merge this version's template changes into a project, keeping your edits.",
+    )
+    refresh.add_argument(
+        "--project", type=Path, default=Path(), help="the project folder (default: here)"
+    )
+    refresh.add_argument("--check", action="store_true", help="show the changes; write nothing")
+    refresh.add_argument(
+        "--from",
+        dest="from_version",
+        metavar="VERSION",
+        help="the version the project was made with, if .agent-launchpad.toml is missing",
+    )
+    refresh.add_argument("--no-lock", action="store_true", help="don't run `uv lock`")
     return root
 
 
@@ -162,6 +207,8 @@ def main(argv: list[str] | None = None, ask: Ask = input) -> int:
             return create(args, ask)
         if args.command == "add":
             return add_command(args)
+        if args.command == "update":
+            return update_command(args)
     except TemplateError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
