@@ -23,7 +23,7 @@ uv run python -m app.mcp_server            # the same read-only tools over MCP (
 
 ## The eval
 
-68 cases in [`evals/cases/`](evals/cases/): 18 for tuning, 18 held out and never tuned against (H33–H50), and 32 regression cases (H01–H32, earlier held-out sets that have since steered tuning, #59). A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
+88 cases in [`evals/cases/`](evals/cases/): 19 for tuning, 19 held out and never tuned against (H51–H69), and 50 regression cases (H01–H50, earlier held-out sets that have since steered tuning, #59). A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
 
 ```bash
 uv run python -m evals.run --split heldout                # free: the baseline needs no model
