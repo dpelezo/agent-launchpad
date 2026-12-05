@@ -8,7 +8,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fastapi import APIRouter
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
+
+from app.hooks import Recipe
 
 PAGE = Path(__file__).parent / "static" / "index.html"
 
@@ -46,3 +50,27 @@ SAMPLES = (
 
 def page() -> str:
     return PAGE.read_text(encoding="utf-8")
+
+
+class DemoRecipe(Recipe):
+    """A one-file chat page at `/` and its sample customers."""
+
+    name = "demo"
+
+    def routes(self) -> APIRouter:
+        router = APIRouter()
+
+        @router.get("/", response_class=HTMLResponse, include_in_schema=False)
+        def home() -> str:  # pyright: ignore[reportUnusedFunction]
+            """The demo page: a chat that calls /chat, so every guard still applies."""
+            return page()
+
+        @router.get("/demo/customers")
+        def demo_customers() -> list[SampleCustomer]:  # pyright: ignore[reportUnusedFunction]
+            """Fictional customers the demo page offers to sign in as."""
+            return list(SAMPLES)
+
+        return router
+
+
+RECIPE = DemoRecipe()

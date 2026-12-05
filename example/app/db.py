@@ -13,11 +13,18 @@ The rules here come from bugs we hit in helpdesk-copilot (docs/traps.md, traps 3
 
 from __future__ import annotations
 
+import logging
 import os
 
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
+
+from app.hooks import Recipe
+from app.runtime import Runtime
+
+logger = logging.getLogger(__name__)
 
 # Recycle well before the 5 to 10 minutes after which common hosts drop idle connections.
 MAX_IDLE_SECONDS = 240.0
@@ -50,3 +57,29 @@ def make_pool(url: str, max_size: int = 5) -> Pool:
         max_lifetime=MAX_LIFETIME_SECONDS,
         kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
     )
+
+
+class PostgresRecipe(Recipe):
+    """Opens the pool and LangGraph's checkpointer when `DATABASE_URL` is set (#3)."""
+
+    name = "postgres"
+
+    async def warm_up(self, runtime: Runtime) -> None:
+        url = database_url()
+        if url is None:
+            logger.warning("DATABASE_URL is not set: running without a checkpointer")
+            return
+        pool = make_pool(url)
+        runtime.pool = pool
+        await pool.open(wait=True, timeout=OPEN_TIMEOUT_SECONDS)
+        checkpointer = AsyncPostgresSaver(pool)  # pyright: ignore[reportArgumentType]
+        await checkpointer.setup()
+        runtime.checkpointer = checkpointer
+
+    async def shut_down(self, runtime: Runtime) -> None:
+        pool = runtime.pool
+        if isinstance(pool, AsyncConnectionPool):
+            await pool.close()
+
+
+RECIPE = PostgresRecipe()

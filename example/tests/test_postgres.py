@@ -6,11 +6,12 @@ postgresql://launchpad:<password>@localhost:5432/launchpad), then `uv run pytest
 
 import os
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
 from psycopg import AsyncConnection
+from psycopg_pool import AsyncConnectionPool
 
 from app import guards, main
 from tests.fakes import ScriptedModel, calls, tool_call
@@ -67,8 +68,9 @@ async def test_a_question_runs_end_to_end_and_its_steps_are_saved(
         await main.RUNTIME.warmup
         # The regression test for the closed checkpointer: startup has returned, and the
         # pool and checkpointer it opened are still open.
-        assert main.RUNTIME.pool is not None
-        assert not main.RUNTIME.pool.closed
+        pool = main.RUNTIME.pool
+        assert isinstance(pool, AsyncConnectionPool)
+        assert not cast("AsyncConnectionPool[Any]", pool).closed
         assert (await http.get("/ready")).json()["checkpointer"] == "postgres"
 
         response = await http.post("/chat", json={"message": "Where is BP-1002?", "email": BEN})
@@ -119,7 +121,7 @@ async def test_the_daily_cap_survives_a_restart(monkeypatch: pytest.MonkeyPatch)
     async with main.lifespan(main.app):
         assert main.RUNTIME.warmup is not None
         await main.RUNTIME.warmup
-        await main.RUNTIME.ledger.add(test_day, 1.00)  # today's cap, spent
+        await guards.RECIPE.ledger.add(test_day, 1.00)  # today's cap, spent
 
     main.RUNTIME.agents.clear()
     async with main.lifespan(main.app), client() as http:

@@ -18,17 +18,19 @@ from __future__ import annotations
 import os
 import time
 from collections import deque
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator, Callable, Generator
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
 
+from fastapi import HTTPException
+
 from app.agent import ChatModel
-from app.db import Pool
+from app.hooks import ChatContext, Recipe
 from app.llm import Reply
-from app.tracing import tracer
+from app.runtime import ConnectionPool, Runtime
 
 CAP_REACHED_MESSAGE = (
     "This demo has reached today's spending limit. It resets at midnight UTC; please try "
@@ -116,14 +118,9 @@ class MeteredModel:
         temperature: float = 0.0,
         max_tokens: int = 1024,
     ) -> Reply:
-        with tracer.start_as_current_span("model.complete") as span:
-            span.set_attribute("model", str(getattr(self._inner, "model", "unknown")))
-            reply = await self._inner.complete(
-                messages, tools, temperature=temperature, max_tokens=max_tokens
-            )
-            span.set_attribute("input_tokens", int(reply.usage.get("prompt_tokens") or 0))
-            span.set_attribute("output_tokens", int(reply.usage.get("completion_tokens") or 0))
-            span.set_attribute("finish_reason", reply.finish_reason or "")
+        reply = await self._inner.complete(
+            messages, tools, temperature=temperature, max_tokens=max_tokens
+        )
         meter = _meter.get()
         if meter is not None:
             meter.input_tokens += int(reply.usage.get("prompt_tokens") or 0)
@@ -153,7 +150,7 @@ class MemoryLedger:
 class PostgresLedger:
     """Spend per UTC day in Postgres, so the cap survives a restart."""
 
-    def __init__(self, pool: Pool) -> None:
+    def __init__(self, pool: ConnectionPool) -> None:
         self._pool = pool
 
     async def setup(self) -> None:
@@ -224,3 +221,69 @@ def visitor_id(headers: dict[str, str], client_host: str | None) -> str:
     if header and headers.get(header):
         return headers[header].split(",")[0].strip()
     return client_host or "unknown"
+
+
+class GuardsRecipe(Recipe):
+    """The rate limit and the daily cap, checked before `/chat` calls the model (#4)."""
+
+    name = "guards"
+
+    def __init__(self) -> None:
+        self.ledger: SpendLedger = MemoryLedger()
+        self.limiter: RateLimiter | None = None
+
+    async def warm_up(self, runtime: Runtime) -> None:
+        if runtime.pool is not None:  # with Postgres, the cap survives a restart
+            ledger = PostgresLedger(runtime.pool)
+            await ledger.setup()
+            self.ledger = ledger
+
+    async def shut_down(self, runtime: Runtime) -> None:
+        del runtime
+        self.ledger = MemoryLedger()
+        self.limiter = None
+
+    def wrap_model(self, model: ChatModel) -> ChatModel:
+        return MeteredModel(model)
+
+    async def before_chat(self, chat: ChatContext) -> None:
+        """Rate limit, then the daily cap. Refusals are fixed messages, never model text."""
+        if self.limiter is None:
+            try:
+                self.limiter = RateLimiter.from_env()
+            except GuardConfigError as error:
+                raise HTTPException(status_code=503, detail=str(error)) from None
+        client = chat.http.client.host if chat.http.client else None
+        if not self.limiter.allow(visitor_id(dict(chat.http.headers), client)):
+            raise HTTPException(
+                status_code=429,
+                detail=RATE_LIMITED_MESSAGE,
+                headers={"Retry-After": str(int(WINDOW_SECONDS))},
+            )
+        try:
+            pricing = Pricing.from_env()
+        except GuardConfigError as error:
+            raise HTTPException(status_code=503, detail=str(error)) from None
+        if await self.ledger.spent(utc_today()) >= pricing.daily_cap_usd:
+            raise HTTPException(
+                status_code=503,
+                detail=CAP_REACHED_MESSAGE,
+                headers={"Retry-After": str(seconds_until_midnight_utc())},
+            )
+        chat.state[self.name] = pricing
+
+    @asynccontextmanager
+    async def around_chat(self, chat: ChatContext) -> AsyncGenerator[None]:  # pyright: ignore[reportIncompatibleMethodOverride]
+        """Count the model's tokens, and add what they cost even when the answer fails."""
+        pricing: Pricing = chat.state[self.name]
+        with metering() as meter:
+            try:
+                yield
+            finally:
+                chat.input_tokens, chat.output_tokens = meter.input_tokens, meter.output_tokens
+                chat.cost_usd = pricing.cost(meter.input_tokens, meter.output_tokens)
+                if chat.cost_usd > 0:
+                    await self.ledger.add(utc_today(), chat.cost_usd)
+
+
+RECIPE = GuardsRecipe()
