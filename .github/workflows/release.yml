@@ -103,7 +103,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/agent-launchpad" --version | grep -qx "agent-launchpad ${TAG#v}"
       - name: The published package rebuilds example/ byte for byte
         run: |
-          "$RUNNER_TEMP/venv/bin/agent-launchpad" create "$RUNNER_TEMP/all" --all
+          "$RUNNER_TEMP/venv/bin/agent-launchpad" create "$RUNNER_TEMP/all" --all --name launchpad-example
           git ls-files example | while read -r f; do cmp "$f" "$RUNNER_TEMP/all/${f#example/}"; done
           test "$(find "$RUNNER_TEMP/all" -type f | wc -l)" -eq "$(git ls-files example | wc -l)"
       - name: A core-only project from it passes its own checks

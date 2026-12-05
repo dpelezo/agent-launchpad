@@ -21,12 +21,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent_launchpad.add import installed
-from agent_launchpad.generate import TemplateError, load_recipes, render
+from agent_launchpad.generate import DEFAULT_NAME, TemplateError, load_recipes, name_of, render
 
 VERSION_FILE = ".agent-launchpad.toml"
 LOCK = "uv.lock"
 
-BaseProvider = Callable[[str, set[str]], dict[str, bytes]]
+BaseProvider = Callable[[str, set[str], str], dict[str, bytes]]
 
 
 @dataclass
@@ -59,7 +59,7 @@ def version_of(files: dict[str, bytes] | Path) -> str:
         raise TemplateError(f"{VERSION_FILE} has no readable `template` version") from error
 
 
-def from_pypi(version: str, recipes: set[str]) -> dict[str, bytes]:
+def from_pypi(version: str, recipes: set[str], name: str) -> dict[str, bytes]:
     """Render the base by running that version of agent-launchpad, fetched by uv."""
     if shutil.which("uv") is None:
         raise TemplateError("update needs uv on PATH to fetch the version you created with")
@@ -67,6 +67,8 @@ def from_pypi(version: str, recipes: set[str]) -> dict[str, bytes]:
     flags = ["--all"] if recipes == every else ["--recipes", ",".join(sorted(recipes))]
     if not recipes:
         flags = ["--core"]
+    if name != DEFAULT_NAME:  # 0.1.0 had no --name, and its projects all have the default
+        flags += ["--name", name]
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "base"
         command = [
@@ -116,12 +118,13 @@ def plan(
     project: Path, *, from_version: str | None = None, base_provider: BaseProvider = from_pypi
 ) -> Plan:
     recipes = installed(project)
-    new = render(recipes)
+    name = name_of(project)
+    new = render(recipes, name=name)
     base_version = from_version or version_of(project)
     result = Plan(base_version, version_of(new))
     if base_version == result.new_version:
         return result
-    base = base_provider(base_version, recipes)
+    base = base_provider(base_version, recipes, name)
     for name in sorted((set(base) | set(new)) - {LOCK}):
         target = project / name
         yours = target.read_bytes() if target.is_file() else None

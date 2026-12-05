@@ -11,7 +11,15 @@ from pathlib import Path
 
 from agent_launchpad import __version__
 from agent_launchpad.add import add
-from agent_launchpad.generate import Recipe, TemplateError, generate, load_recipes, resolve
+from agent_launchpad.generate import (
+    DEFAULT_NAME,
+    Recipe,
+    TemplateError,
+    generate,
+    load_recipes,
+    project_name,
+    resolve,
+)
 from agent_launchpad.update import apply, plan
 
 Ask = Callable[[str], str]
@@ -65,6 +73,7 @@ def next_steps(out: Path, chosen: set[str]) -> list[str]:
 def create(args: argparse.Namespace, ask: Ask = input) -> int:
     recipes = load_recipes()
     out: Path = args.directory
+    name = project_name(args.name or out.resolve().name)
     if out.exists() and any(out.iterdir()):
         raise TemplateError(f"{out} already exists and isn't empty")
     chosen: set[str]
@@ -80,16 +89,16 @@ def create(args: argparse.Namespace, ask: Ask = input) -> int:
         raise TemplateError("not a terminal: pass --recipes NAME,NAME, --all or --core")
     resolve(chosen, recipes)
 
-    lock = not args.no_lock and chosen != set(recipes)
+    lock = not args.no_lock and (chosen != set(recipes) or name != DEFAULT_NAME)
     if lock and shutil.which("uv") is None:
         print("warning: uv isn't on PATH, so uv.lock is example/'s; run `uv lock` in the project")
         lock = False
     try:
-        generate(chosen, out, lock=lock)
+        generate(chosen, out, lock=lock, name=name)
     except subprocess.CalledProcessError:
         print(f"warning: `uv lock` failed; the project is in {out}, run `uv lock` there")
 
-    print(f"\nCreated {out} with: {', '.join(sorted(chosen)) or 'the core agent only'}\n")
+    print(f"\nCreated {name} in {out} with: {', '.join(sorted(chosen)) or 'the core agent only'}\n")
     for step in next_steps(out, chosen):
         print(f"  {step}")
     return 0
@@ -188,6 +197,7 @@ def parser() -> argparse.ArgumentParser:
     which.add_argument("--recipes", metavar="NAME,NAME", help="the recipes to include")
     which.add_argument("--all", action="store_true", help="every recipe (the example project)")
     which.add_argument("--core", action="store_true", help="the core agent with no recipe")
+    new.add_argument("--name", help="the project's name (default: from the folder's name)")
     new.add_argument("--no-lock", action="store_true", help="don't run `uv lock`")
     extend = commands.add_parser(
         "add",

@@ -18,7 +18,15 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_launchpad.generate import CLOSE, EXAMPLE, OPEN, TemplateError, load_recipes, render
+from agent_launchpad.generate import (
+    CLOSE,
+    EXAMPLE,
+    OPEN,
+    TemplateError,
+    load_recipes,
+    name_of,
+    render,
+)
 
 RECIPES_FILE = "app/recipes.py"
 RECIPE_MARKER = re.compile(r"^\s*#\s*>>> recipe: ([a-z0-9_-]+)\s*$", re.MULTILINE)
@@ -110,7 +118,8 @@ def add(project: Path, wanted: set[str], *, lock: bool = True, source: Path = EX
     if missing:
         names = " ".join(sorted(wanted | set(missing)))
         raise TemplateError(f"needs {', '.join(missing)} too: `add {names}`")
-    old, new = render(before, source), render(after, source)
+    name = name_of(project)
+    old, new = render(before, source, name), render(after, source, name)
 
     report = Report()
     clashes = [

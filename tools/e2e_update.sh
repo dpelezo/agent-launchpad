@@ -22,15 +22,19 @@ export UV_FIND_LINKS="$work/links"
 
 uv venv -q --python 3.11 "$work/old-venv"
 uv pip install -q --python "$work/old-venv/bin/python" "$work"/links/*.whl
-"$work/old-venv/bin/agent-launchpad" create "$work/project" --recipes guards,tracing >/dev/null
+"$work/old-venv/bin/agent-launchpad" create "$work/project" --recipes guards,tracing --name my-shop >/dev/null
 printf '\nMy own notes.\n' >> "$work/project/README.md"
 
 uv venv -q --python 3.11 "$work/new-venv"
 uv pip install -q --python "$work/new-venv/bin/python" "$new_wheel"
-"$work/new-venv/bin/agent-launchpad" update --project "$work/project"
+# This 0.0.9 is rebuilt every run, but uv caches by version (right for PyPI, where a version
+# never changes), so update runs with an empty cache of its own.
+UV_CACHE_DIR="$work/uv-cache" "$work/new-venv/bin/agent-launchpad" update --project "$work/project"
 
 head -1 "$work/project/README.md" | grep -qv "The old title"
 tail -1 "$work/project/README.md" | grep -q "My own notes."
+grep -q '^name = "my-shop"' "$work/project/pyproject.toml"
+grep -q '^name = "my-shop"' "$work/project/.agent-launchpad.toml"
 grep -q "template = \"$("$work/new-venv/bin/python" -c 'import agent_launchpad as a; print(a.__version__)')\"" \
   "$work/project/.agent-launchpad.toml"
 cd "$work/project" && uv sync --locked -q && uv run pytest -m unit -q --no-cov | tail -1
