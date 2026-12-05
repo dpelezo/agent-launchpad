@@ -11,7 +11,7 @@ The eval came first, then the agent. Guards, background jobs, caching and the co
 A small LangGraph loop in [`app/agent.py`](app/agent.py). The model either looks an order up or finishes by calling `respond`; then **code decides** what the customer sees:
 
 - The customer's email comes from the session, never from the model, so "my email is ..." can't unlock someone else's order.
-- Facts code can work out (return window, final sale, whether an order can still change) come computed from [`app/store.py`](app/store.py), never from the model's date math.
+- Facts code can work out (the return window, final sale, whether an order can still change, the expected arrival and refund dates, and whether the record shows a refund at all) come computed from [`app/store.py`](app/store.py), never from the model's date math.
 - Citations survive only if they name a real policy or a verified order; an order answer with no verified lookup becomes a fixed "not found" reply.
 
 ```bash
@@ -24,6 +24,8 @@ uv run python -m app.mcp_server            # the same read-only tools over MCP (
 ## The eval
 
 88 cases in [`evals/cases/`](evals/cases/): 19 for tuning, 19 held out and never tuned against (H51–H69), and 50 regression cases (H01–H50, earlier held-out sets that have since steered tuning, #59). A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
+
+**Where it stands (#94):** 18/19 on tuning (94.7%, 95% CI 75.4%–99.1%) and 17/19 on the held-out set (89.5%, 95% CI 68.6%–97.1%), against the baseline's 8/19 on the same held-out cases. Tuning stopped there by a written stop rule. What's left is in the [known limitations](evals/results/README.md#known-limitations).
 
 ```bash
 uv run python -m evals.run --split heldout                # free: the baseline needs no model

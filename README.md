@@ -8,6 +8,36 @@ One command will give you a working agent, a chat console, an eval set with held
 
 > **Status:** early. Milestone 1 is building the [example agent](example/) that the template will generate. Follow progress in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
 
+## The example agent, in numbers
+
+The [example](example/) is a support agent for a fictional outdoor store, running on the open model GLM-5.2. Every change to it was measured twice: on the cases it was tuned on, and on held-out cases it had never seen. A case counts only if it passes on all 3 runs (pass^3). After the last change (#94):
+
+| Cases | Result |
+| --- | --- |
+| Tuning (19) | 18/19 (94.7%, 95% CI 75.4%–99.1%) |
+| Held out, never seen before (19) | **17/19 (89.5%, 95% CI 68.6%–97.1%)** |
+| The same held-out cases, rule-based baseline with no model | 8/19 (42.1%, 95% CI 23.1%–63.7%) |
+
+The turning points, and what the numbers caught at each:
+
+| PR | What the numbers said | What happened |
+| --- | --- | --- |
+| #2 | A rule-based baseline scored 11/16 on held-out | That became the floor every real agent has to beat |
+| #55 | 16/16 on held-out by the deterministic checks, but 14/16 once a judge read the replies | An LLM judge now checks every reply for unsupported claims. The judge itself was chosen against hand labels ([ADR 0003](docs/adr/0003-the-judge-is-chosen-by-measurement.md)) |
+| #77 | 9/16 → 14/16 on tuning cases written for misses that held-out found | One prompt change, compared case by case (paired p = 0.062) |
+| #87 | The best tuning score yet (15/16), but held-out fell from 14/16 to 11/16 | Not merged: it fitted the tuning cases. #89 redid it |
+| #90 | Moving date arithmetic into code fixed every date, but held-out caught a new overclaim (H41) | The held-out set was retired to regression and rewritten. #94 fixed the overclaim on a tuning copy |
+| #94 | 18/19 tuning, 17/19 on the fresh held-out set | The agent is frozen, by a stop rule written before the runs |
+
+What this shows:
+
+- **Deterministic checks alone overstate an agent.** They said 16/16; a judge reading for unsupported claims said 14/16.
+- **A tuning score alone would have shipped a regression.** #87 was the best on tuning and worse on held-out.
+- **Code beats prompts for anything code can compute.** Return windows, arrival dates and refund dates come from code, and the model stopped getting them wrong.
+- **The limits are written down.** What's left is in a [known-limitations table](example/evals/results/README.md#known-limitations), with what a fix would take.
+
+Every run, with its interval and every movement explained, is in [the results log](example/evals/results/README.md).
+
 ## What it will do
 
 - **Start from the eval:** example cases split into tuning and held-out sets, a scorer, and a log of every run.
