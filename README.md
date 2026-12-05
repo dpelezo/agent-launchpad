@@ -6,7 +6,7 @@
 
 One command gives you a working agent, a demo chat page, an eval set with held-out cases, CI, a daily spending cap and a deploy guide. For each decision your agent makes (which model, which router, which guard), it gives you a researched shortlist and a way to compare them on your own cases, so you choose from your own numbers.
 
-> **Status:** 0.1.0, early. The [example agent](https://github.com/dpelezo/agent-launchpad/tree/main/example) is what `create --all` generates, and it's [live](https://agent-launchpad-production.up.railway.app/) with Postgres, a daily dollar cap, a rate limit and an approval gate. What's next is in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
+> **Status:** early (0.1.x). The [example agent](https://github.com/dpelezo/agent-launchpad/tree/main/example) is what `create --all` generates, and it's [live](https://agent-launchpad-production.up.railway.app/) with Postgres, a daily dollar cap, a rate limit and an approval gate. What's next is in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
 
 ## Get started
 
