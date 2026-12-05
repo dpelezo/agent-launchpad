@@ -1,4 +1,4 @@
-"""The `agent-launchpad` command: `recipes` and `create`; `add`, `update`, `eval draft` follow."""
+"""The `agent-launchpad` command: `recipes`, `create` and `add`; `update`, `eval draft` follow."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from agent_launchpad import __version__
+from agent_launchpad.add import add
 from agent_launchpad.generate import Recipe, TemplateError, generate, load_recipes, resolve
 
 Ask = Callable[[str], str]
@@ -93,6 +94,29 @@ def create(args: argparse.Namespace, ask: Ask = input) -> int:
     return 0
 
 
+def add_command(args: argparse.Namespace) -> int:
+    project: Path = args.project
+    wanted = {name.strip() for name in args.recipes for name in name.split(",") if name.strip()}
+    report = add(project, wanted, lock=not args.no_lock)
+    for name in report.added:
+        print(f"  added    {name}")
+    for name in report.updated:
+        print(f"  updated  {name}")
+    for name in report.kept:
+        print(f"  kept     {name} (already the recipe's)")
+    if not report.complete:
+        print("\nThese blocks couldn't be placed: their neighbouring lines were edited or moved.")
+        print("Paste each into its file by hand, then run `uv lock`:\n")
+        for name, block in report.by_hand:
+            print(f"--- {name}\n{block}")
+        return 1
+    print(f"\nAdded {', '.join(sorted(wanted))} to {project}.")
+    if ".env.example" in report.updated:
+        print("  .env.example has new settings: copy them into .env")
+    print("  uv sync && uv run pytest -m unit")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="agent-launchpad",
@@ -112,6 +136,16 @@ def parser() -> argparse.ArgumentParser:
     which.add_argument("--all", action="store_true", help="every recipe (the example project)")
     which.add_argument("--core", action="store_true", help="the core agent with no recipe")
     new.add_argument("--no-lock", action="store_true", help="don't run `uv lock`")
+    extend = commands.add_parser(
+        "add",
+        help="add recipes to a project made by create",
+        description="Add recipes to a project made by create, keeping your own edits.",
+    )
+    extend.add_argument("recipes", nargs="+", metavar="RECIPE", help="recipes to add")
+    extend.add_argument(
+        "--project", type=Path, default=Path(), help="the project folder (default: here)"
+    )
+    extend.add_argument("--no-lock", action="store_true", help="don't run `uv lock`")
     return root
 
 
@@ -126,6 +160,8 @@ def main(argv: list[str] | None = None, ask: Ask = input) -> int:
             return 0
         if args.command == "create":
             return create(args, ask)
+        if args.command == "add":
+            return add_command(args)
     except TemplateError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

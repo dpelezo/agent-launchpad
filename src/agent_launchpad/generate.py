@@ -172,23 +172,32 @@ def plan(chosen: set[str], recipes: dict[str, Recipe], files: list[str]) -> list
     return keep
 
 
-def generate(chosen: set[str], out: Path, *, lock: bool = True, source: Path = EXAMPLE) -> None:
+def render(chosen: set[str], source: Path = EXAMPLE) -> dict[str, bytes]:
+    """The project's files for these recipes, by relative path, without writing them."""
     recipes = load_recipes()
     resolve(chosen, recipes)
-    if out.exists() and any(out.iterdir()):
-        raise TemplateError(f"{out} isn't empty")
+    files: dict[str, bytes] = {}
     for name in plan(chosen, recipes, tracked_files(source)):
-        target = out / name
-        target.parent.mkdir(parents=True, exist_ok=True)
         raw = (source / name).read_bytes()
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
-            target.write_bytes(raw)
+            files[name] = raw
         else:
-            target.write_text(filter_blocks(text, chosen, name), encoding="utf-8", newline="")
+            files[name] = filter_blocks(text, chosen, name).encode("utf-8")
+    return files
+
+
+def generate(chosen: set[str], out: Path, *, lock: bool = True, source: Path = EXAMPLE) -> None:
+    files = render(chosen, source)  # validates the choice before anything is written
+    if out.exists() and any(out.iterdir()):
+        raise TemplateError(f"{out} isn't empty")
+    for name, content in files.items():
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
         shutil.copymode(source / name, target)
-    if lock and chosen != set(recipes):
+    if lock and chosen != set(load_recipes()):
         subprocess.run(["uv", "lock", "--quiet"], cwd=out, check=True)
 
 
