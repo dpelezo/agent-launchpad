@@ -177,5 +177,36 @@ class AddCommand(unittest.TestCase):
         self.assertIn("add approvals postgres", err)
 
 
+class EvalCommand(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self.tmp.name) / "p"
+        generate.generate(set(), self.project, lock=False)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_draft_prints_the_steps(self) -> None:
+        code, out, _ = run("eval", "draft", "--project", str(self.project))
+        self.assertEqual(code, 0)
+        self.assertIn("agent-launchpad eval review", out)
+        self.assertTrue((self.project / ".claude/skills/eval-draft/SKILL.md").is_file())
+
+    def test_check_and_review_run_the_projects_module(self) -> None:
+        for action in ("check", "review"):
+            with mock.patch.object(cli.subprocess, "run") as ran:
+                ran.return_value.returncode = 0
+                code, _, _ = run("eval", action, "--project", str(self.project))
+            self.assertEqual(code, 0)
+            self.assertEqual(ran.call_args.args[0][-2:], ["evals.drafts", action])
+            self.assertEqual(ran.call_args.kwargs["cwd"], self.project)
+
+    def test_an_older_project_is_told_to_update(self) -> None:
+        (self.project / "evals/drafts.py").unlink()
+        code, _, err = run("eval", "draft", "--project", str(self.project))
+        self.assertEqual(code, 2)
+        self.assertIn("agent-launchpad update", err)
+
+
 if __name__ == "__main__":
     unittest.main()
