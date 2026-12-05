@@ -61,12 +61,13 @@ async def test_the_daily_cap_survives_a_restart(monkeypatch: pytest.MonkeyPatch)
     test_day = date(2099, 1, 1)  # a day no real run uses, so the test owns its row
     monkeypatch.setattr(guards, "utc_today", lambda: test_day)
     script(monkeypatch)
-    async with await AsyncConnection.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
-        await conn.execute("DELETE FROM daily_spend WHERE day = %s", (test_day,))
 
     async with main.lifespan(main.app):
         assert main.RUNTIME.warmup is not None
-        await main.RUNTIME.warmup
+        await main.RUNTIME.warmup  # creates daily_spend on a fresh database
+        url = os.environ["DATABASE_URL"]
+        async with await AsyncConnection.connect(url, autocommit=True) as conn:
+            await conn.execute("DELETE FROM daily_spend WHERE day = %s", (test_day,))
         await guards.RECIPE.ledger.add(test_day, 1.00)  # today's cap, spent
 
     main.RUNTIME.agents.clear()
