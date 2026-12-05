@@ -72,6 +72,9 @@ class Store:
             facts["refund_timing"] = {
                 "due_between": [str(due[0]), str(due[1])],
                 "window_passed": today > due[1],
+                # Whether the record shows a refund. False means the record is silent,
+                # not that no refund was issued.
+                "refund_in_record": order.get("refund") is not None,
                 "policies": [REFUND_TIMING_POLICY],
             }
         return facts
