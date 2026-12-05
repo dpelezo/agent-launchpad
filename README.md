@@ -10,22 +10,22 @@ One command will give you a working agent, a chat console, an eval set with held
 
 ## The example agent, in numbers
 
-The [example](example/) is a support agent for a fictional outdoor store, running on the open model GLM-5.2. Every change to it was measured twice: on the cases it was tuned on, and on held-out cases it had never seen. A case counts only if it passes on all 3 runs (pass^3). After the last change (#94):
+The [example](example/) is a support agent for a fictional outdoor store, running on the open model GLM-5.2. Every change to it was measured twice: on the cases it was tuned on, and on held-out cases it had never seen. A case counts only if it passes on all 3 runs (pass^3). The held-out set was replaced three times, each time it had helped decide what to tune, and each new set was harder than the last. After the last change (#94), on the current set (H51–H69):
 
 | Cases | Result |
 | --- | --- |
 | Tuning (19) | 18/19 (94.7%, 95% CI 75.4%–99.1%) |
 | Held out, never seen before (19) | **17/19 (89.5%, 95% CI 68.6%–97.1%)** |
-| The same held-out cases, rule-based baseline with no model | 8/19 (42.1%, 95% CI 23.1%–63.7%) |
+| The same held-out cases, rule-based baseline with no model (one run, deterministic checks only, no judge) | 8/19 (42.1%, 95% CI 23.1%–63.7%) |
 
 The turning points, and what the numbers caught at each:
 
 | PR | What the numbers said | What happened |
 | --- | --- | --- |
-| #2 | A rule-based baseline scored 11/16 on held-out | That became the floor every real agent has to beat |
-| #55 | 16/16 on held-out by the deterministic checks, but 14/16 once a judge read the replies | An LLM judge now checks every reply for unsupported claims. The judge itself was chosen against hand labels ([ADR 0003](docs/adr/0003-the-judge-is-chosen-by-measurement.md)) |
+| #2 | A rule-based baseline scored 11/16 on the first held-out set (H01–H16), mostly single-policy questions | That became the floor every real agent has to beat. On later, harder sets the same baseline scored 8/16, 9/18 and 8/19 |
+| #55 | 16/16 on held-out (H01–H16) by the deterministic checks, but 14/16 once a judge read the replies | An LLM judge now checks every reply for unsupported claims. The judge itself was chosen against hand labels ([ADR 0003](docs/adr/0003-the-judge-is-chosen-by-measurement.md)) |
 | #77 | 9/16 → 14/16 on tuning cases written for misses that held-out found | One prompt change, compared case by case (paired p = 0.062) |
-| #87 | The best tuning score yet (15/16), but held-out fell from 14/16 to 11/16 | Not merged: it fitted the tuning cases. #89 redid it |
+| #87 | The best tuning score yet (15/16), but held-out (H17–H32) fell from 14/16 to 11/16 | Not merged: it fitted the tuning cases. #89 redid it |
 | #90 | Moving date arithmetic into code fixed every date, but held-out caught a new overclaim (H41) | The held-out set was retired to regression and rewritten. #94 fixed the overclaim on a tuning copy |
 | #94 | 18/19 tuning, 17/19 on the fresh held-out set | The agent is frozen, by a stop rule written before the runs |
 

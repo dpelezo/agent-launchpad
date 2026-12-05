@@ -25,7 +25,7 @@ uv run python -m app.mcp_server            # the same read-only tools over MCP (
 
 88 cases in [`evals/cases/`](evals/cases/): 19 for tuning, 19 held out and never tuned against (H51–H69), and 50 regression cases (H01–H50, earlier held-out sets that have since steered tuning, #59). A rule-based baseline with no model sets the floor; results and every explained miss are in [`evals/results/README.md`](evals/results/README.md).
 
-**Where it stands (#94):** 18/19 on tuning (94.7%, 95% CI 75.4%–99.1%) and 17/19 on the held-out set (89.5%, 95% CI 68.6%–97.1%), against the baseline's 8/19 on the same held-out cases. Tuning stopped there by a written stop rule. What's left is in the [known limitations](evals/results/README.md#known-limitations).
+**Where it stands (#94):** 18/19 on tuning (94.7%, 95% CI 75.4%–99.1%) and 17/19 on the held-out set (89.5%, 95% CI 68.6%–97.1%), against the baseline's 8/19 on the same held-out cases (its single, unjudged run, so if anything generous to the baseline). Tuning stopped there by a written stop rule. What's left is in the [known limitations](evals/results/README.md#known-limitations).
 
 ```bash
 uv run python -m evals.run --split heldout                # free: the baseline needs no model
