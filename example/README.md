@@ -1,6 +1,6 @@
 # launchpad example agent
 
-This folder is what `agent-launchpad create` will generate: a complete, standalone agent project. It is also the template's golden test (ADR 0002): from Milestone 2, CI checks that `create` reproduces it.
+This folder is what `agent-launchpad create` will generate: a complete, standalone agent project. It is also the template's source and golden test (ADR 0002): `tools/generate.py` cuts projects with fewer recipes out of it, and CI checks that every recipe reproduces it file for file.
 
 It's a support agent for **Brightpath Outfitters**, a fictional outdoor store: it looks up orders (only when the email matches), answers return and shipping policy questions with citations, sends cancellations and address changes to a person for approval, and declines anything else. The store's data is in [`data/store.json`](data/store.json); every name and email in it is made up.
 

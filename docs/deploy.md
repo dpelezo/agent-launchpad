@@ -68,5 +68,5 @@ Put the link in the root README, next to "The example agent, in numbers", so a v
 
 ## What this deploy doesn't have yet
 
-- **The full console** (#7): streaming, an agent panel, and a replay mode when the API is down. That's Milestone 2. Until then, the demo page is one HTML file served by the API.
+- **The full console** (#7): streaming, an agent panel, and a replay mode when the API is down. It's planned for after 0.1.0. Until then, the demo page is one HTML file served by the API.
 - **More than one instance.** The rate limit is kept in memory per process. With several instances, each one counts separately. The daily cap is in Postgres, so it holds across instances.
