@@ -2,7 +2,7 @@
 
 The [example](../example/) is a support agent for a fictional store. This guide is about the part worth keeping when you build something else: the measurement loop that took it from 9/16 to 18/19 on tuning cases and 17/19 on held-out cases it had never seen (see [the results log](../example/evals/results/README.md)).
 
-Until `agent-launchpad create` exists (Milestone 2), start by copying `example/` into a new repo. Everything below is relative to that copy.
+Until `agent-launchpad create` exists (Milestone 3), generate a project from the repo root: `python tools/generate.py --recipes postgres,guards --out ../my-agent` (`--list` shows the recipes). Or copy `example/`, which has every recipe. Everything below is relative to the new project.
 
 ## 1. Replace the world
 
