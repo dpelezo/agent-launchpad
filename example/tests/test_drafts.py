@@ -107,10 +107,18 @@ def test_the_split_is_a_fixed_hash_of_the_message() -> None:
     assert splits == {"tuning", "heldout"}
 
 
+def highest(prefix: str) -> int:
+    return max(int(c.id[1:]) for c in load_cases("all") if c.id.startswith(prefix))
+
+
 def test_next_id_follows_the_split() -> None:
     existing = load_cases("all")
-    assert drafts.next_id("tuning", existing) == "T20"
-    assert drafts.next_id("heldout", existing) == "H70"  # after H01-H69, regression included
+    assert drafts.next_id("tuning", existing) == f"T{highest('T') + 1:02d}"
+    # Held-out ids continue after the regression split's, which were held out once (#59).
+    assert drafts.next_id("heldout", existing) == f"H{highest('H') + 1:02d}"
+    made_up = [load_cases("tuning")[0].model_copy(update={"id": "T07"})]
+    assert drafts.next_id("tuning", made_up) == "T08"
+    assert drafts.next_id("heldout", made_up) == "H01"
 
 
 def answers(*replies: str) -> drafts.Ask:
@@ -151,7 +159,7 @@ def test_review_approves_into_the_hashed_split(queue: tuple[Path, Path]) -> None
     split = drafts.split_for(MESSAGE)
     lines = (cases_dir / f"{split}.jsonl").read_text().splitlines()
     case = json.loads(lines[0])
-    assert case["id"] == ("T20" if split == "tuning" else "H70")
+    assert case["id"] == drafts.next_id(split, load_cases("all"))
     assert case["input"]["message"] == MESSAGE
     assert set(case) == {"id", "input", "expected", "note"}  # nothing of the draft's scaffolding
     assert [d.draft_id for d in drafts.load_drafts(path)] == ["D02"]
