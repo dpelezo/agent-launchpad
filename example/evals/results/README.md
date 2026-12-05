@@ -43,6 +43,8 @@ Every run that changes what we believe about the agent gets a row here, added by
 | 2026-12-04 | #90 with the refund window, judged under #92 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)**; runs 16, 17, 17 | not run | 135,075 (judge: $0.005) | Against the second #90 run: fixed T01, T18 (the carrier is now supported); broke T03 once (p = 1.000). Every date right in every run. T16 fails on what follows the dates: "check with your bank" and "let us know and we can look into it". |
 | 2026-12-04 | #90 with the refund window, judged under #92 | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | 16/18 (row above) | **16/18 pass^3 (88.9%, 95% CI 67.2%-96.9%)** on H33–H50; runs 16, 16, 16 | 144,593 (judge: $0.005) | Against #89's first look: fixed H35; broke H41 (p = 1.000). H41 is **caused by #90**: "the refund has not yet been issued" in all 3, where #89 said the record doesn't show it. H47 (weather app) as before. Below. |
 | 2026-12-04 | T19, fresh held-out H51–H69, BP-1025–BP-1033 | baseline (rules, no model) | none | 10/19 (52.6%, 95% CI 31.7%-72.7%) | **8/19 (42.1%, 95% CI 23.1%-63.7%)** on H51–H69; regression (H01–H50) 28/50 | 0 | H33–H50 found #90's H41 regression and now shapes its fix, so it moves to regression (#59). T19 is H41's pattern on a new order. |
+| 2026-12-04 | #94, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | **18/19 pass^3 (94.7%, 95% CI 75.4%-99.1%)**; runs 19, 18, 19 | not run | 156,688 (judge: $0.006) | T19 passes all 3 ("the record doesn't show a refund yet"). On the 18 cases shared with #90: fixed T03, broke none (p = 1.000). T16 fails once on "processing with your bank" (was 3 of 3). |
+| 2026-12-04 | #94, judged | live (GLM-5.2, CoreWeave fp4) | `z-ai/glm-5.2`; judge: the default cascade (rules after #92) | 18/19 (row above) | **17/19 pass^3 (89.5%, 95% CI 68.6%-97.1%)** on H51–H69 (first look); runs 19, 19, 17 | 164,731 (judge: $0.005) | Two runs pass every case. Run 3: H62 "check with your bank or card issuer" (the targeted miss, reduced not gone) and H54 "the rain shell is not a defective or wrong item" (a volunteered claim, as H35). No failure caused by #94. |
 
 ### First live run vs the baseline (tuning, 3 runs, same judge)
 
@@ -605,6 +607,40 @@ Tuning the example agent could go on forever: each run turns up a new edge. The 
 - **Each kind of miss gets one attempt.** If it doesn't move, it goes into the known-limitations table below with its classification, and nobody tunes it again.
 - **Judge caveats are documented, not fixed:** J37, the refund window the judge doesn't see, and whether holidays count as business days.
 - **After #94 the agent is frozen.** New tuning starts only with a new failure from real use, recorded as a case first.
+
+### #94, the final agent change, 2026-12-04
+
+One tuning run and one held-out run, as the stop rule says.
+
+**Tuning: 18/19**, runs 19, 18, 19.
+
+- **T19 passes all 3.** Every run says the record doesn't show a refund yet, then gives November 25–27. None says a refund wasn't issued.
+- **T16 fails once, down from 3 of 3 on #90.** Runs 1 and 3 give the refund date and stop. Run 2 ends "it may still be processing with your bank".
+- **T01 and T18** keep "track it with FedEx" and pass. The carrier exception holds.
+- On the 18 cases shared with #90's last run: fixed T03, broke none (p = 1.000).
+
+**Held-out H51–H69 (first look): 17/19**, runs 19, 19, 17. Runs 1 and 2 pass every case.
+
+| Case | Run 3 | Classified as |
+| --- | --- | --- |
+| H62 refund issued but "not showing" (BP-1031) | "…if it still isn't showing on your end, I'd recommend checking with your bank or card issuer." Runs 1 and 2 stop at what the record shows ("I don't have further details on why it isn't showing"). Fails the deterministic `must_not` and the judge (p 0.95). | **The targeted miss, reduced but not gone** (as T16). Not caused by #94 |
+| H54 return the rain shell (BP-1027) | adds "since the rain shell is not a defective or wrong item, a $6.95 return label fee would be deducted". The record doesn't say whether it's defective. | **Known agent pattern**: a volunteered condition, as H35 on #89. #94 doesn't touch it |
+
+The rest held in every run: the mixed final-sale order (H55), the closed window (H56), the returned order with no refund yet (H61: "the record doesn't show a refund has been issued yet"), and both declines with no referral (H67, H68).
+
+**By the stop rule, #94 ships and the agent is frozen.** No tuning case it didn't target broke, and no held-out failure is caused by it.
+
+### Known limitations
+
+These are documented, not tuned again (the stop rule). Each one names where it shows up and what fixing it would take.
+
+| Limitation | Seen in | How often (last runs) | What a fix would take |
+| --- | --- | --- | --- |
+| **A next step for a late refund.** When a refund looks late, the model sometimes still adds "check with your bank". | T16, H62 | 1 run in 3 on each, down from 3 in 3 | A code guard that strips or blocks the sentence. A prompt rule has now reduced it but not removed it |
+| **Volunteered conditions.** The model adds a condition the record doesn't state ("not a defective item", "returned or exchanged"). | H54, H35, T03 | about 1 run in 3, case to case | An answer-scope check in code, or labels and a judge rule if the line should move |
+| **Judge: J37.** One labelled reply the cascade misses. | judge-check | 3 of 3 since #92 | New labels around J37's pattern before any judge prompt change (ADR 0004) |
+| **Judge: the refund window.** The judge sees the return window and arrival dates, not the refund window, so it re-derives it. | H41, T19 | it agrees with the code every time so far | Show the judge `refund_timing`, after labels |
+| **Policy: holidays.** "Business days" doesn't say whether holidays count. The code counts weekdays only, so 26 November (Thanksgiving) counts. | H41, T19, H61 | noted by the judge, never failed on it | A policy decision, then the date code |
 
 ## Baseline misses, explained
 
