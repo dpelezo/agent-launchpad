@@ -11,6 +11,7 @@ dependencies = [
     "langgraph>=1.1,<2",
     "langgraph-checkpoint-postgres>=3.2.1,<4",
     "mcp>=2.3,<3",
+    "opentelemetry-api>=1.46.1,<2",
     "opentelemetry-exporter-otlp-proto-http>=1.46.1,<2",
     "opentelemetry-sdk>=1.46.1,<2",
     "psycopg[binary,pool]>=3.3.9,<4",

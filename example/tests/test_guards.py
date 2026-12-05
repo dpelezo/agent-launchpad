@@ -78,7 +78,7 @@ async def test_each_reply_adds_its_cost_to_todays_spend(monkeypatch: pytest.Monk
 
     assert response.status_code == 200
     # 100,000 input at $0.50/M plus 10,000 output at $2.00/M
-    spent = await main.RUNTIME.ledger.spent(guards.utc_today())
+    spent = await guards.RECIPE.ledger.spent(guards.utc_today())
     assert spent == pytest.approx(0.07)
 
 
@@ -87,7 +87,7 @@ async def test_once_the_cap_is_reached_chat_refuses_with_a_fixed_message(
 ) -> None:
     model = ScriptedModel()
     monkeypatch.setattr(main.ChatClient, "from_env", lambda: model)
-    await main.RUNTIME.ledger.add(guards.utc_today(), 1.00)
+    await guards.RECIPE.ledger.add(guards.utc_today(), 1.00)
 
     response = await chat()
 
@@ -100,7 +100,7 @@ async def test_once_the_cap_is_reached_chat_refuses_with_a_fixed_message(
 async def test_the_cap_resets_at_midnight_utc(monkeypatch: pytest.MonkeyPatch) -> None:
     script(monkeypatch, respond_reply(tokens=10))
     yesterday = date(2026, 12, 3)
-    await main.RUNTIME.ledger.add(yesterday, 5.00)
+    await guards.RECIPE.ledger.add(yesterday, 5.00)
     monkeypatch.setattr(guards, "utc_today", lambda: date(2026, 12, 4))
 
     assert (await chat()).status_code == 200
@@ -127,7 +127,7 @@ async def test_a_failed_model_call_still_counts_what_it_used(
 
     assert response.status_code == 502
     # The first call's 200,000 input tokens at $0.50/M were spent, even though the reply failed.
-    assert await main.RUNTIME.ledger.spent(guards.utc_today()) == pytest.approx(0.10)
+    assert await guards.RECIPE.ledger.spent(guards.utc_today()) == pytest.approx(0.10)
 
 
 async def test_rate_limit_per_visitor(monkeypatch: pytest.MonkeyPatch) -> None:

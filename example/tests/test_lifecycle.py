@@ -7,7 +7,7 @@ from datetime import date
 import httpx
 import pytest
 
-from app import main
+from app import db, main, runtime
 from app.store import load_store
 from tests.fakes import ScriptedModel, calls, tool_call
 
@@ -83,7 +83,7 @@ async def test_a_failed_warm_up_is_reported_not_raised(monkeypatch: pytest.Monke
         raise OSError(f"connection refused for {url.rsplit('@', maxsplit=1)[-1]}")
 
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:test-not-a-real-password@db:5432/app")
-    monkeypatch.setattr(main.db, "make_pool", refuse)
+    monkeypatch.setattr(db, "make_pool", refuse)
     async with main.lifespan(main.app), client() as http:
         assert main.RUNTIME.warmup is not None
         await main.RUNTIME.warmup
@@ -103,7 +103,7 @@ async def test_chat_waits_for_warm_up_then_gives_up(monkeypatch: pytest.MonkeyPa
         await asyncio.Event().wait()
 
     monkeypatch.setattr(main, "warm_up", never)
-    monkeypatch.setattr(main, "WARMUP_WAIT_SECONDS", 0.01)
+    monkeypatch.setattr(runtime, "WARMUP_WAIT_SECONDS", 0.01)
     async with main.lifespan(main.app), client() as http:
         response = await http.post("/chat", json={"message": "hi"})
 

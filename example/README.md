@@ -6,6 +6,10 @@ It's a support agent for **Brightpath Outfitters**, a fictional outdoor store: i
 
 The eval came first, then the agent. To build your own agent from this one, see [Adapting the example](../docs/adapting.md). Guards, background jobs, caching and the console arrive with the other Milestone 1 issues.
 
+## How it's put together
+
+The core is the agent, the store, the model client, `/health`, `/ready` and `/chat`. Everything else is a **recipe** (ADR 0001): `postgres`, `tracing`, `guards`, `approvals` and `demo`, listed in [`app/recipes.py`](app/recipes.py). Each plugs into the core through the hooks in [`app/hooks.py`](app/hooks.py) (routes, startup, warm-up, before, around and after each chat, shut-down) and never reaches into another recipe's files ([ADR 0006](../docs/adr/0006-recipes-plug-in-through-hooks.md)).
+
 ## The agent
 
 A small LangGraph loop in [`app/agent.py`](app/agent.py). The model either looks an order up or finishes by calling `respond`; then **code decides** what the customer sees:
@@ -21,7 +25,7 @@ uv run python -m app.mcp_server            # the same read-only tools over MCP (
 
 **The demo page** is at `/` ([live](https://agent-launchpad-production.up.railway.app/)): pick a sample customer and chat. It's one HTML file ([`app/static/index.html`](app/static/index.html)) that calls `/chat`, so every guard below still applies; the full console is #7.
 
-`/health` answers as soon as the process is up; `/ready` says when warm-up has finished and whether steps are saved to Postgres. With `DATABASE_URL` set, every `/chat` run is checkpointed under a `thread_id` that the reply returns ([`app/db.py`](app/db.py), [`app/main.py`](app/main.py)); without it, the agent runs without a checkpointer.
+`/health` answers as soon as the process is up; `/ready` says when warm-up has finished and whether steps are saved to Postgres. With `DATABASE_URL` set, every `/chat` run is checkpointed under a `thread_id` that the reply returns ([`app/db.py`](app/db.py), [`app/runtime.py`](app/runtime.py)); without it, the agent runs without a checkpointer.
 
 **Guards** ([`app/guards.py`](app/guards.py)): `/chat` refuses with a fixed message once a visitor sends more than `RATE_LIMIT_PER_MINUTE` messages a minute (default 10), or once today's spend reaches `DAILY_CAP_USD`. Spend is priced per input and output token from `PRICE_INPUT_USD_PER_MTOK` and `PRICE_OUTPUT_USD_PER_MTOK`, kept per UTC day in Postgres so a restart doesn't reset it, and starts again at midnight UTC. The cap and prices are required: without them `/chat` won't run.
 

@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.llm import Reply
 from app.store import Store
-from app.tracing import tracer
+from app.telemetry import tracer
 
 MAX_STEPS = 6
 MAX_TOKENS = 800

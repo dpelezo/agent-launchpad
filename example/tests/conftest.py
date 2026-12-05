@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from app import guards, main
+from app import guards
 
 
 @pytest.fixture(autouse=True)
@@ -13,8 +13,8 @@ def guard_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("PRICE_OUTPUT_USD_PER_MTOK", "2.00")
     monkeypatch.delenv("RATE_LIMIT_PER_MINUTE", raising=False)
     monkeypatch.delenv("RATE_LIMIT_HEADER", raising=False)
-    main.RUNTIME.ledger = guards.MemoryLedger()
-    main.RUNTIME.limiter = None
+    guards.RECIPE.ledger = guards.MemoryLedger()
+    guards.RECIPE.limiter = None
     yield
-    main.RUNTIME.ledger = guards.MemoryLedger()
-    main.RUNTIME.limiter = None
+    guards.RECIPE.ledger = guards.MemoryLedger()
+    guards.RECIPE.limiter = None

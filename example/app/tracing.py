@@ -35,18 +35,15 @@ from opentelemetry.sdk.trace.export import (
     SpanExportResult,
 )
 
-SERVICE = "launchpad-example"
+from app.hooks import Recipe
+from app.runtime import Runtime
+from app.telemetry import SERVICE
+
 DEFAULT_HOST = "https://cloud.langfuse.com"
 MIN_SECRET_LENGTH = 8
 _SECRET_NAME = re.compile(r"(_KEY|_SECRET|_PASSWORD|_TOKEN|DATABASE_URL)$")
 
 logger = logging.getLogger(__name__)
-tracer = trace.get_tracer(SERVICE)
-
-
-def content_enabled() -> bool:
-    """Whether messages and replies may go into traces (off by default)."""
-    return os.environ.get("TRACE_CONTENT") == "1"
 
 
 def secrets(env: dict[str, str] | None = None) -> list[str]:
@@ -180,3 +177,19 @@ def shutdown() -> None:
     """Flush queued spans, so the last requests before a restart still reach Langfuse."""
     if _provider is not None:
         _provider.force_flush()
+
+
+class TracingRecipe(Recipe):
+    """Exports the app's spans to Langfuse; set up at startup, flushed at shutdown (#102)."""
+
+    name = "tracing"
+
+    def startup(self) -> None:
+        setup()
+
+    async def shut_down(self, runtime: Runtime) -> None:
+        del runtime
+        shutdown()
+
+
+RECIPE = TracingRecipe()
