@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2 (2026-12-05)
+
+### Added
+
+- Every generated project gets a `.gitignore` (so `.env` is never committed), a CI workflow (lint, Pyright, unit tests with the 80% floor, and an image and compose check, plus the Postgres integration job when the postgres recipe is in), an `AGENTS.md` with the working rules, and an MIT `LICENSE`. Found by the first real build (#122) and fixed in #133.
+
+### Updating
+
+```bash
+uvx agent-launchpad@0.1.2 update --check   # the four new files, nothing else
+uvx agent-launchpad@0.1.2 update
+```
+
 ## 0.1.1 (2026-12-05)
 
 ### Changed
