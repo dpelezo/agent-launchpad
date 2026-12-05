@@ -117,6 +117,19 @@ class Generate(unittest.TestCase):
             self.assertNotIn("psycopg", (out / "pyproject.toml").read_text())
             self.assertNotIn("DAILY_CAP_USD", (out / ".env.example").read_text())
 
+    def test_every_project_has_its_own_ignore_rules_ci_rules_and_license(self) -> None:
+        sets: list[set[str]] = [set(), set(generate.load_recipes())]
+        for chosen in sets:
+            files = generate.render(chosen)
+            ignored = files[".gitignore"].decode().splitlines()
+            self.assertIn(".env", ignored)
+            self.assertIn("!.env.example", ignored)
+            self.assertIn(".venv/", ignored)
+            for name in (".github/workflows/ci.yml", "AGENTS.md", "LICENSE"):
+                self.assertIn(name, files)
+            ci = files[".github/workflows/ci.yml"].decode()
+            self.assertEqual("integration:" in ci, "postgres" in chosen)
+
     def test_the_output_folder_must_be_empty(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "x").write_text("x")

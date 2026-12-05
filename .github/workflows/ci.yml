@@ -184,6 +184,9 @@ jobs:
       - name: Unit tests (coverage floor 80%)
         working-directory: ${{ env.PROJECT }}
         run: uv run pytest -m unit --cov-fail-under=80
+      - name: The project's own CI workflow passes zizmor
+        working-directory: ${{ env.PROJECT }}
+        run: uvx zizmor@1.33.1 --offline --format plain .github/workflows
       - name: Integration tests against Postgres
         if: contains(format(',{0},', matrix.recipes), ',postgres,')
         working-directory: ${{ env.PROJECT }}
@@ -248,4 +251,4 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Audit workflow files
-        run: uvx zizmor@1.33.1 --offline --format plain .github/workflows
+        run: uvx zizmor@1.33.1 --offline --format plain .github/workflows example/.github/workflows
