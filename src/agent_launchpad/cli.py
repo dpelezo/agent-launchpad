@@ -1,4 +1,4 @@
-"""The `agent-launchpad` command: `recipes`, `create`, `add` and `update`."""
+"""The `agent-launchpad` command: `recipes`, `create`, `add`, `update` and `eval`."""
 
 from __future__ import annotations
 
@@ -146,6 +146,30 @@ def update_command(args: argparse.Namespace) -> int:
     return 1
 
 
+DRAFTS_MODULE = "evals/drafts.py"
+DRAFT_STEPS = """Drafting eval cases: your coding agent drafts, you decide (evals/DRAFTING.md).
+
+  1. Start your coding agent here and ask it to draft eval cases.
+     Claude Code uses .claude/skills/eval-draft; point other agents at evals/DRAFTING.md.
+  2. Give it real failures or tickets, or answer its questions about the agent's job.
+  3. agent-launchpad eval check     the mechanical checks, free
+  4. agent-launchpad eval review    approve, edit or skip each draft
+"""
+
+
+def eval_command(args: argparse.Namespace) -> int:
+    project: Path = args.project
+    if not (project / DRAFTS_MODULE).is_file():
+        raise TemplateError(f"{project} has no {DRAFTS_MODULE}; run `agent-launchpad update` first")
+    if args.action == "draft":
+        print(DRAFT_STEPS)
+        return 0
+    if shutil.which("uv") is None:
+        raise TemplateError("eval check and eval review run the project's code with uv")
+    command = ["uv", "run", "python", "-m", "evals.drafts", args.action]
+    return subprocess.run(command, cwd=project).returncode
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="agent-launchpad",
@@ -191,6 +215,19 @@ def parser() -> argparse.ArgumentParser:
         help="the version the project was made with, if .agent-launchpad.toml is missing",
     )
     refresh.add_argument("--no-lock", action="store_true", help="don't run `uv lock`")
+    evals = commands.add_parser(
+        "eval",
+        help="draft eval cases with your coding agent, then review them",
+        description="Your coding agent drafts eval cases; you approve each one.",
+    )
+    evals.add_argument(
+        "action",
+        choices=["draft", "check", "review"],
+        help="draft: how to start; check: the free checks; review: approve, edit or skip",
+    )
+    evals.add_argument(
+        "--project", type=Path, default=Path(), help="the project folder (default: here)"
+    )
     return root
 
 
@@ -209,6 +246,8 @@ def main(argv: list[str] | None = None, ask: Ask = input) -> int:
             return add_command(args)
         if args.command == "update":
             return update_command(args)
+        if args.command == "eval":
+            return eval_command(args)
     except TemplateError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
