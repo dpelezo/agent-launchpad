@@ -21,8 +21,10 @@ class FakeAgent:
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
 
-    async def answer(self, message: str, email: str | None, today: date) -> AgentReply:
-        del today
+    async def answer(
+        self, message: str, email: str | None, today: date, thread_id: str | None = None
+    ) -> AgentReply:
+        del today, thread_id
         if self.fail:
             raise LLMError("m: HTTP 500: upstream")
         return AgentReply(route=Route.POLICY, reply=f"echo {message} for {email}")
@@ -63,7 +65,7 @@ async def test_chat_reports_a_failed_model_call(override: Override) -> None:
 async def test_chat_without_a_model_configured_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("LLM_API_KEY", "OPENROUTER_API_KEY", "LLM_MODEL", "LLM_RECORDING"):
         monkeypatch.delenv(name, raising=False)
-    main.get_agent.cache_clear()
+    main.RUNTIME.agents.clear()
     response = await post({"message": "hi"})
     assert response.status_code == 503
     assert "model not configured" in response.json()["detail"]

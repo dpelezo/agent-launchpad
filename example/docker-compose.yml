@@ -17,6 +17,9 @@ services:
   api:
     build: .
     env_file: .env
+    environment:
+      # The pool and the LangGraph checkpointer (app/db.py) use the compose Postgres.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-launchpad}
     ports:
       - "8000:8000"
     depends_on:

@@ -39,6 +39,41 @@ jobs:
       - name: Unit tests (coverage floor 80%)
         run: uv run pytest -m unit --cov-fail-under=80
 
+  integration:
+    name: example (Postgres integration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: launchpad
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: launchpad
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U launchpad"
+          --health-interval 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: example
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: example/uv.lock
+      - name: Install (fails if uv.lock is out of date)
+        run: uv sync --locked
+      - name: Integration tests against Postgres
+        env:
+          DATABASE_URL: postgresql://launchpad:ci-only-not-a-secret@localhost:5432/launchpad
+        run: uv run pytest -m integration --no-cov
+
   image:
     name: example (image and docker compose)
     runs-on: ubuntu-latest
@@ -61,6 +96,15 @@ jobs:
         run: docker compose up --build --detach --wait --wait-timeout 120
       - name: The API answers
         run: curl --fail --silent --show-error http://localhost:8000/health
+      - name: Warm-up finishes with the Postgres checkpointer
+        run: |
+          for _ in $(seq 1 30); do
+            body=$(curl --fail --silent http://localhost:8000/ready) || body=""
+            echo "$body"
+            case "$body" in *'"ready":true'*'"checkpointer":"postgres"'*) exit 0 ;; esac
+            sleep 2
+          done
+          exit 1
       - name: Logs on failure
         if: failure()
         run: docker compose logs
