@@ -14,6 +14,8 @@ the new project so its lock file matches its dependencies (skip with `--no-lock`
 from __future__ import annotations
 
 import argparse
+import itertools
+import json
 import re
 import shutil
 import subprocess
@@ -72,6 +74,18 @@ def resolve(chosen: set[str], recipes: dict[str, Recipe]) -> set[str]:
         if missing:
             raise TemplateError(f"{name} requires {', '.join(missing)}")
     return chosen
+
+
+def combinations(recipes: dict[str, Recipe]) -> list[list[str]]:
+    """Every valid set of recipes except all of them, which is example/ itself."""
+    names = sorted(recipes)
+    valid: list[list[str]] = []
+    for size in range(len(names)):
+        for combo in itertools.combinations(names, size):
+            chosen = set(combo)
+            if all(set(recipes[n].requires) <= chosen for n in chosen):
+                valid.append(list(combo))
+    return valid
 
 
 def filter_blocks(text: str, chosen: set[str], where: str = "") -> str:
@@ -193,6 +207,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-lock", action="store_true", help="don't run `uv lock`")
     parser.add_argument("--golden", action="store_true", help="check --all reproduces example/")
     parser.add_argument("--list", action="store_true", help="list the recipes and exit")
+    parser.add_argument(
+        "--combinations",
+        action="store_true",
+        help="print every valid set but the full one, as JSON for a CI matrix",
+    )
     args = parser.parse_args(argv)
     try:
         recipes = load_recipes()
@@ -200,6 +219,9 @@ def main(argv: list[str] | None = None) -> int:
             for recipe in recipes.values():
                 needs = f" (requires {', '.join(recipe.requires)})" if recipe.requires else ""
                 print(f"{recipe.name}{needs}: {recipe.description}")
+            return 0
+        if args.combinations:
+            print(json.dumps([",".join(c) for c in combinations(recipes)]))
             return 0
         if args.golden:
             problems = golden()

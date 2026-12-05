@@ -61,6 +61,13 @@ class Recipes(unittest.TestCase):
         with self.assertRaisesRegex(generate.TemplateError, "unknown recipe"):
             generate.resolve({"nope"}, recipes)
 
+    def test_combinations_are_every_valid_set_but_the_full_one(self) -> None:
+        combos = [set(c) for c in generate.combinations(generate.load_recipes())]
+        self.assertEqual(len(combos), 23)  # 2**5 sets, less 8 with approvals alone, less all
+        self.assertIn(set(), combos)
+        self.assertNotIn(ALL_FIVE, combos)
+        self.assertFalse(any("approvals" in c and "postgres" not in c for c in combos))
+
     def test_a_with_file_needs_both_recipes(self) -> None:
         recipes = generate.load_recipes()
         files = generate.tracked_files()
