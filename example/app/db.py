@@ -1,6 +1,6 @@
 """Postgres: one connection pool for the life of the process.
 
-The rules here come from bugs we hit in helpdesk-copilot (see docs/traps.md once #9 lands):
+The rules here come from bugs we hit in helpdesk-copilot (docs/traps.md, traps 3 and 4):
 
 - Connections are checked before use and recycled before a host drops idle ones, so the
   first request after a quiet hour doesn't fail on a dead connection.
