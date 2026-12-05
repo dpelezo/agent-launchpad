@@ -229,6 +229,12 @@ jobs:
           uv run ruff check .
           uv run pyright
           uv run pytest -m unit --cov-fail-under=80
+      - name: create --core then add guards postgres equals create with both, uv.lock included
+        run: |
+          "$RUNNER_TEMP/venv/bin/agent-launchpad" create "$RUNNER_TEMP/grown" --core
+          "$RUNNER_TEMP/venv/bin/agent-launchpad" add guards postgres --project "$RUNNER_TEMP/grown"
+          "$RUNNER_TEMP/venv/bin/agent-launchpad" create "$RUNNER_TEMP/both" --recipes guards,postgres
+          diff -r "$RUNNER_TEMP/grown" "$RUNNER_TEMP/both"
 
   workflows:
     name: workflow audit (zizmor)

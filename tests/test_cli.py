@@ -138,5 +138,44 @@ class Create(unittest.TestCase):
         self.assertTrue((self.out / "app/main.py").exists())
 
 
+class AddCommand(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self.tmp.name) / "p"
+        generate.generate(set(), self.project, lock=False)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_lists_what_changed_and_the_env_reminder(self) -> None:
+        code, out, _ = run("add", "guards", "--project", str(self.project), "--no-lock")
+        self.assertEqual(code, 0)
+        self.assertIn("added    app/guards.py", out)
+        self.assertIn("updated  .env.example", out)
+        self.assertIn("copy them into .env", out)
+
+    def test_comma_and_space_separated_names(self) -> None:
+        code, _, _ = run(
+            "add", "postgres,guards", "demo", "--project", str(self.project), "--no-lock"
+        )
+        self.assertEqual(code, 0)
+        recipes_py = (self.project / "app/recipes.py").read_text()
+        for name in ("postgres", "guards", "demo"):
+            self.assertIn(f"# >>> recipe: {name}", recipes_py)
+
+    def test_an_unplaceable_block_is_printed_and_exits_1(self) -> None:
+        recipes_py = self.project / "app/recipes.py"
+        recipes_py.write_text("# rewritten by hand\n")
+        code, out, _ = run("add", "guards", "--project", str(self.project), "--no-lock")
+        self.assertEqual(code, 1)
+        self.assertIn("--- app/recipes.py", out)
+        self.assertIn("RECIPES.append(guards.RECIPE)", out)
+
+    def test_a_missing_requirement_exits_2(self) -> None:
+        code, _, err = run("add", "approvals", "--project", str(self.project), "--no-lock")
+        self.assertEqual(code, 2)
+        self.assertIn("add approvals postgres", err)
+
+
 if __name__ == "__main__":
     unittest.main()
