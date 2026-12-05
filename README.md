@@ -54,7 +54,7 @@ Every run, with its interval and every movement explained, is in [the results lo
 
 ## How it's built
 
-Every piece is a self-contained recipe ([ADR 0001](docs/adr/0001-everything-is-a-recipe.md)), and [`example/`](example/) is the template's golden output ([ADR 0002](docs/adr/0002-example-is-the-golden-output.md)). Even the eval's judge is picked by measurement, not by habit ([ADR 0003](docs/adr/0003-the-judge-is-chosen-by-measurement.md)). Working rules for people and coding agents are in [AGENTS.md](AGENTS.md). To build your own agent on the same loop, start with [Adapting the example to your own agent](docs/adapting.md).
+Every piece is a self-contained recipe ([ADR 0001](docs/adr/0001-everything-is-a-recipe.md)), and [`example/`](example/) is the template's golden output ([ADR 0002](docs/adr/0002-example-is-the-golden-output.md)). Even the eval's judge is picked by measurement, not by habit ([ADR 0003](docs/adr/0003-the-judge-is-chosen-by-measurement.md), [ADR 0004](docs/adr/0004-a-cascade-judge-for-close-calls.md)), and the agent is tuned by rules written down in advance ([ADR 0005](docs/adr/0005-how-the-example-agent-is-tuned.md)). All the records are listed in [docs/adr](docs/adr/README.md). Working rules for people and coding agents are in [AGENTS.md](AGENTS.md). To build your own agent on the same loop, start with [Adapting the example to your own agent](docs/adapting.md).
 
 It grows out of two projects: [docs2mcp](https://github.com/dpelezo/docs2mcp) and [helpdesk-copilot](https://github.com/dpelezo/helpdesk-copilot).
 

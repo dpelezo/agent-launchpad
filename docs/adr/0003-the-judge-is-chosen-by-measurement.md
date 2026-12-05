@@ -1,6 +1,6 @@
 # 0003: The judge is chosen by measurement, like any other default
 
-- **Status:** accepted
+- **Status:** accepted. Decision 4 is superseded. GLM-5.2 is the **agent's** model. In this record's early runs it also served as the judge, and decision 4 kept it as the judge until something measured better. Something did: the judge is now the cascade in [ADR 0004](0004-a-cascade-judge-for-close-calls.md), and GLM-5.2 is no longer used to judge. The rest stands.
 - **Date:** 2026-11-30
 - **Pull requests:** #16 to #23 (what we learned), and the one adding this record (the decision)
 
@@ -50,7 +50,7 @@ Published benchmarks don't settle it for us. Our labels need date arithmetic, a 
 1. **The judge is pluggable.** `evals/judge_check.py --judge` takes `glm` (the chat model in `LLM_MODEL`) or a decision-model id. Every judge gets the same rules (`evals.judge.RULES`), the same evidence (`build_state`: today's date, the order record, the policy text, the reply) and the same 24 labels.
 2. **Decision models go through one client,** `app/decisions.py`. It speaks the shared request shape: OpenRouter's Decisions API by default, and TypeSafe directly for ids that start `typesafe:`. It keeps the chat client's guarantees: a token budget, the key never printed, record and replay, and no live calls in unit tests. A refusal, a missing answer or an odd type counts as **no answer, never as NO**.
 3. **The judge is chosen by the same check, with the same bar.** A candidate qualifies only with 24/24 on all 3 runs. Among those that qualify, the cheaper one per 1,000 judgments wins, then the faster one. Close calls (a probability within 0.3 of the 0.5 threshold) count against a candidate, because they are the answers most likely to flip.
-4. **GLM-5.2 stays the default** until a run shows something better. The comparison runs and the results table go in a results-only pull request, as every eval result does.
+4. **GLM-5.2 stays the default judge** until a run shows something better. The comparison runs and the results table go in a results-only pull request, as every eval result does.
 5. **Not decided yet:** a cascade, where a decision model judges every reply and hands its close calls to a chat model. It's what we would build if the cheap model is good but not perfect. It gets its own record once the numbers exist.
 
 ## Consequences
