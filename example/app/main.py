@@ -1,23 +1,100 @@
-"""The API: a health check and the store support agent.
+"""The API: a health check, a readiness check and the store support agent.
 
-`/chat` has no spending cap or rate limit yet; those arrive with #4, before the
-example is deployed anywhere public (#9).
+Lifecycle rules (#3), each one a bug we hit in helpdesk-copilot:
+
+- `/health` answers as soon as the process is up, even while startup is still warming up,
+  so a host's health check never kills a slow start. `/ready` says when warm-up is done.
+- Warm-up runs as a background task: blocking setup (reading the store file) runs in a
+  thread, never on the event loop.
+- The database pool and the checkpointer live in `RUNTIME` for the life of the process.
+  They are opened by the lifespan and closed when it ends, never by a local context manager
+  that closes them as soon as startup returns.
+
+`/chat` has no spending cap or rate limit yet; those arrive with #4, before the example is
+deployed anywhere public (#9).
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from functools import cache
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pydantic import BaseModel, Field
 
+from app import db
 from app.agent import AgentReply, StoreAgent
 from app.llm import ChatClient, LLMError
-from app.store import load_store
+from app.store import Store, load_store
 
-app = FastAPI(title="launchpad example agent")
+logger = logging.getLogger(__name__)
+
+WARMUP_WAIT_SECONDS = 30.0
+
+
+@dataclass
+class Runtime:
+    """What the process holds open between requests."""
+
+    store: Store | None = None
+    pool: db.Pool | None = None
+    checkpointer: AsyncPostgresSaver | None = None
+    warmup: asyncio.Task[None] | None = None
+    error: str | None = None
+    agents: dict[str, StoreAgent] = field(default_factory=dict[str, StoreAgent])
+
+    @property
+    def ready(self) -> bool:
+        return self.warmup is not None and self.warmup.done() and self.error is None
+
+
+RUNTIME = Runtime()
+
+
+async def warm_up(runtime: Runtime) -> None:
+    """Load the store and, when `DATABASE_URL` is set, open the pool and the checkpointer."""
+    try:
+        runtime.store = await asyncio.to_thread(load_store)
+        url = db.database_url()
+        if url is None:
+            logger.warning("DATABASE_URL is not set: running without a checkpointer")
+            return
+        runtime.pool = db.make_pool(url)
+        await runtime.pool.open(wait=True, timeout=db.OPEN_TIMEOUT_SECONDS)
+        runtime.checkpointer = AsyncPostgresSaver(runtime.pool)  # pyright: ignore[reportArgumentType]
+        await runtime.checkpointer.setup()
+    except Exception as error:  # reported on /ready and /chat, never raised
+        runtime.error = f"{type(error).__name__}: {error}"
+        logger.exception("warm-up failed")
+
+
+async def shut_down(runtime: Runtime) -> None:
+    if runtime.warmup is not None and not runtime.warmup.done():
+        runtime.warmup.cancel()
+    if runtime.pool is not None:
+        await runtime.pool.close()
+    runtime.pool = runtime.checkpointer = runtime.warmup = runtime.store = None
+    runtime.error = None
+    runtime.agents.clear()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    RUNTIME.warmup = asyncio.create_task(warm_up(RUNTIME))
+    try:
+        yield
+    finally:
+        await shut_down(RUNTIME)
+
+
+app = FastAPI(title="launchpad example agent", lifespan=lifespan)
 
 
 class ChatRequest(BaseModel):
@@ -25,13 +102,29 @@ class ChatRequest(BaseModel):
     email: str | None = Field(default=None, max_length=254)
 
 
-@cache
+class ChatResponse(AgentReply):
+    """The agent's reply, plus the thread its steps were saved under (None without a database)."""
+
+    thread_id: str | None = None
+
+
 def get_agent() -> StoreAgent:
     """Built on first use, so the app starts (and /health answers) without a model key."""
-    return StoreAgent(ChatClient.from_env(), load_store())
+    key = "postgres" if RUNTIME.checkpointer is not None else "memory"
+    if key not in RUNTIME.agents:
+        store = RUNTIME.store or load_store()
+        RUNTIME.agents[key] = StoreAgent(ChatClient.from_env(), store, RUNTIME.checkpointer)
+    return RUNTIME.agents[key]
 
 
-def agent_dependency() -> StoreAgent:
+async def agent_dependency() -> StoreAgent:
+    if RUNTIME.warmup is not None:  # no lifespan (some tests): nothing to wait for
+        try:
+            await asyncio.wait_for(asyncio.shield(RUNTIME.warmup), WARMUP_WAIT_SECONDS)
+        except TimeoutError:
+            raise HTTPException(status_code=503, detail="still starting up") from None
+    if RUNTIME.error is not None:
+        raise HTTPException(status_code=503, detail=f"startup failed: {RUNTIME.error}")
     try:
         return get_agent()
     except LLMError as error:
@@ -40,16 +133,28 @@ def agent_dependency() -> StoreAgent:
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Liveness check for the host and for `docker compose`."""
+    """Liveness check for the host and for `docker compose`: up, even while warming up."""
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready() -> dict[str, object]:
+    """Readiness: warm-up finished, and whether steps are saved to Postgres."""
+    return {
+        "ready": RUNTIME.ready,
+        "checkpointer": "postgres" if RUNTIME.checkpointer is not None else "none",
+        "error": RUNTIME.error,
+    }
 
 
 @app.post("/chat")
 async def chat(
     request: ChatRequest, agent: Annotated[StoreAgent, Depends(agent_dependency)]
-) -> AgentReply:
+) -> ChatResponse:
     today = datetime.now(UTC).date()
+    thread_id = str(uuid4()) if RUNTIME.checkpointer is not None else None
     try:
-        return await agent.answer(request.message, request.email, today)
+        reply = await agent.answer(request.message, request.email, today, thread_id)
     except LLMError as error:
         raise HTTPException(status_code=502, detail=f"model call failed: {error}") from None
+    return ChatResponse(**reply.model_dump(), thread_id=thread_id)

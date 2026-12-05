@@ -19,6 +19,8 @@ uv run uvicorn app.main:app --reload       # POST /chat {"message": "...", "emai
 uv run python -m app.mcp_server            # the same read-only tools over MCP (stdio)
 ```
 
+`/health` answers as soon as the process is up; `/ready` says when warm-up has finished and whether steps are saved to Postgres. With `DATABASE_URL` set, every `/chat` run is checkpointed under a `thread_id` that the reply returns ([`app/db.py`](app/db.py), [`app/main.py`](app/main.py)); without it, the agent runs without a checkpointer.
+
 `/chat` has no spending cap or rate limit yet (#4); don't expose it publicly before then.
 
 ## The eval
@@ -78,4 +80,5 @@ uv sync
 uv run ruff check . && uv run ruff format --check .
 uv run pyright
 uv run pytest -m unit
+DATABASE_URL=postgresql://... uv run pytest -m integration   # against a real Postgres
 ```

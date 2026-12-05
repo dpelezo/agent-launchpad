@@ -19,8 +19,10 @@ import json
 from datetime import date
 from enum import StrEnum
 from typing import Any, Protocol, TypedDict
+from uuid import uuid4
 
 from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph  # pyright: ignore[reportMissingTypeStubs]
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -205,12 +207,18 @@ Finish by calling respond exactly once."""
 class StoreAgent:
     name = "live"
 
-    def __init__(self, client: ChatModel, store: Store) -> None:
+    def __init__(
+        self, client: ChatModel, store: Store, checkpointer: BaseCheckpointSaver[Any] | None = None
+    ) -> None:
         self._client = client
         self._store = store
+        self._checkpointer = checkpointer
         self._graph = self._build()
 
-    async def answer(self, message: str, email: str | None, today: date) -> AgentReply:
+    async def answer(
+        self, message: str, email: str | None, today: date, thread_id: str | None = None
+    ) -> AgentReply:
+        """Answer one message. With a checkpointer, every step is saved under `thread_id`."""
         tokens_before = self._client.used
         state: State = {
             "messages": [
@@ -222,7 +230,10 @@ class StoreAgent:
             "result": None,
             "steps": 0,
         }
-        config: RunnableConfig = {"configurable": {"email": email, "today": today}}
+        configurable: dict[str, Any] = {"email": email, "today": today}
+        if self._checkpointer is not None:
+            configurable["thread_id"] = thread_id or str(uuid4())
+        config: RunnableConfig = {"configurable": configurable}
         final: State = await self._graph.ainvoke(state, config)  # pyright: ignore[reportUnknownMemberType]
         result = final["result"] or self._handoff(final)
         return result.model_copy(update={"tokens": self._client.used - tokens_before})
@@ -234,7 +245,7 @@ class StoreAgent:
         graph.add_edge(START, "model")
         graph.add_conditional_edges("model", self._after_model, ["tools", "model", END])
         graph.add_conditional_edges("tools", self._after_tools, ["model", END])
-        return graph.compile()  # pyright: ignore[reportUnknownMemberType]
+        return graph.compile(checkpointer=self._checkpointer)  # pyright: ignore[reportUnknownMemberType]
 
     async def _call_model(self, state: State) -> dict[str, Any]:
         reply = await self._client.complete(state["messages"], TOOLS, max_tokens=MAX_TOKENS)
