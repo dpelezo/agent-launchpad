@@ -6,7 +6,7 @@
 
 One command gives you a working agent, a demo chat page, an eval set with held-out cases, CI, a daily spending cap and a deploy guide. For each decision your agent makes (which model, which router, which guard), it gives you a researched shortlist and a way to compare them on your own cases, so you choose from your own numbers.
 
-> **Status:** 0.1.0, early. The [example agent](example/) is what `create --all` generates, and it's [live](https://agent-launchpad-production.up.railway.app/) with Postgres, a daily dollar cap, a rate limit and an approval gate. What's next is in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
+> **Status:** 0.1.0, early. The [example agent](https://github.com/dpelezo/agent-launchpad/tree/main/example) is what `create --all` generates, and it's [live](https://agent-launchpad-production.up.railway.app/) with Postgres, a daily dollar cap, a rate limit and an approval gate. What's next is in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
 
 ## Get started
 
@@ -25,17 +25,17 @@ uv run pytest -m unit                    # no model, no network
 | --- | --- |
 | `agent-launchpad recipes` | Lists the recipes (postgres, guards, approvals, tracing, demo) and what each requires |
 | `agent-launchpad create DIR [--recipes a,b \| --all \| --core]` | A new project. Every combination of recipes passes its own lint, types and tests in CI |
-| `agent-launchpad add RECIPE...` | Adds recipes to your project, keeping your edits ([ADR 0006](docs/adr/0006-recipes-plug-in-through-hooks.md)) |
-| `agent-launchpad update` | Merges a newer template into your project three ways, keeping your edits ([ADR 0007](docs/adr/0007-update-merges-three-ways.md)) |
-| `agent-launchpad eval draft \| check \| review` | Your coding agent drafts eval cases, and you approve each one ([ADR 0008](docs/adr/0008-drafted-cases-a-person-decides.md)) |
+| `agent-launchpad add RECIPE...` | Adds recipes to your project, keeping your edits ([ADR 0006](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0006-recipes-plug-in-through-hooks.md)) |
+| `agent-launchpad update` | Merges a newer template into your project three ways, keeping your edits ([ADR 0007](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0007-update-merges-three-ways.md)) |
+| `agent-launchpad eval draft \| check \| review` | Your coding agent drafts eval cases, and you approve each one ([ADR 0008](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0008-drafted-cases-a-person-decides.md)) |
 
-Then [adapt it to your own agent](docs/adapting.md), and [deploy it](docs/deploy.md).
+Then [adapt it to your own agent](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adapting.md), and [deploy it](https://github.com/dpelezo/agent-launchpad/blob/main/docs/deploy.md).
 
 ## The example agent, in numbers
 
 **[Try the live demo →](https://agent-launchpad-production.up.railway.app/)** Pick a sample customer and ask about an order; under each reply, "How it answered" shows what the agent looked up and cited.
 
-The [example](example/) is a support agent for a fictional outdoor store, running on the open model GLM-5.2. Every change to it was measured twice: on the cases it was tuned on, and on held-out cases it had never seen. A case counts only if it passes on all 3 runs (pass^3). The held-out set was replaced three times, each time it had helped decide what to tune, and each new set was harder than the last. After the last change (#94), on the held-out set it was measured on (H51–H69; H70–H74 were added later and haven't been run):
+The [example](https://github.com/dpelezo/agent-launchpad/tree/main/example) is a support agent for a fictional outdoor store, running on the open model GLM-5.2. Every change to it was measured twice: on the cases it was tuned on, and on held-out cases it had never seen. A case counts only if it passes on all 3 runs (pass^3). The held-out set was replaced three times, each time it had helped decide what to tune, and each new set was harder than the last. After the last change (#94), on the held-out set it was measured on (H51–H69; H70–H74 were added later and haven't been run):
 
 | Cases | Result |
 | --- | --- |
@@ -48,7 +48,7 @@ The turning points, and what the numbers caught at each:
 | PR | What the numbers said | What happened |
 | --- | --- | --- |
 | #2 | A rule-based baseline scored 11/16 on the first held-out set (H01–H16), mostly single-policy questions | That became the floor every real agent has to beat. On later, harder sets the same baseline scored 8/16, 9/18 and 8/19 |
-| #55 | 16/16 on held-out (H01–H16) by the deterministic checks, but 14/16 once a judge read the replies | An LLM judge now checks every reply for unsupported claims. The judge itself was chosen against hand labels ([ADR 0003](docs/adr/0003-the-judge-is-chosen-by-measurement.md)) |
+| #55 | 16/16 on held-out (H01–H16) by the deterministic checks, but 14/16 once a judge read the replies | An LLM judge now checks every reply for unsupported claims. The judge itself was chosen against hand labels ([ADR 0003](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0003-the-judge-is-chosen-by-measurement.md)) |
 | #77 | 9/16 → 14/16 on tuning cases written for misses that held-out found | One prompt change, compared case by case (paired p = 0.062) |
 | #87 | The best tuning score yet (15/16), but held-out (H17–H32) fell from 14/16 to 11/16 | Not merged: it fitted the tuning cases. #89 redid it |
 | #90 | Moving date arithmetic into code fixed every date, but held-out caught a new overclaim (H41) | The held-out set was retired to regression and rewritten. #94 fixed the overclaim on a tuning copy |
@@ -59,9 +59,9 @@ What this shows:
 - **Deterministic checks alone overstate an agent.** They said 16/16; a judge reading for unsupported claims said 14/16.
 - **A tuning score alone would have shipped a regression.** #87 was the best on tuning and worse on held-out.
 - **Code beats prompts for anything code can compute.** Return windows, arrival dates and refund dates come from code, and the model stopped getting them wrong.
-- **The limits are written down.** What's left is in a [known-limitations table](example/evals/results/README.md#known-limitations), with what a fix would take.
+- **The limits are written down.** What's left is in a [known-limitations table](https://github.com/dpelezo/agent-launchpad/blob/main/example/evals/results/README.md#known-limitations), with what a fix would take.
 
-Every run, with its interval and every movement explained, is in [the results log](example/evals/results/README.md).
+Every run, with its interval and every movement explained, is in [the results log](https://github.com/dpelezo/agent-launchpad/blob/main/example/evals/results/README.md).
 
 ## What it does
 
@@ -79,10 +79,10 @@ Every run, with its interval and every movement explained, is in [the results lo
 
 ## How it's built
 
-Every piece is a self-contained recipe ([ADR 0001](docs/adr/0001-everything-is-a-recipe.md)), and [`example/`](example/) is the template's golden output ([ADR 0002](docs/adr/0002-example-is-the-golden-output.md)). Even the eval's judge is picked by measurement, not by habit ([ADR 0003](docs/adr/0003-the-judge-is-chosen-by-measurement.md), [ADR 0004](docs/adr/0004-a-cascade-judge-for-close-calls.md)), and the agent is tuned by rules written down in advance ([ADR 0005](docs/adr/0005-how-the-example-agent-is-tuned.md)). All the records are listed in [docs/adr](docs/adr/README.md). Working rules for people and coding agents are in [AGENTS.md](AGENTS.md). To build your own agent on the same loop, start with [Adapting the example to your own agent](docs/adapting.md). To put it online, follow [the deploy guide](docs/deploy.md); [traps.md](docs/traps.md) lists the deploy bugs it's built to avoid.
+Every piece is a self-contained recipe ([ADR 0001](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0001-everything-is-a-recipe.md)), and [`example/`](https://github.com/dpelezo/agent-launchpad/tree/main/example) is the template's golden output ([ADR 0002](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0002-example-is-the-golden-output.md)). Even the eval's judge is picked by measurement, not by habit ([ADR 0003](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0003-the-judge-is-chosen-by-measurement.md), [ADR 0004](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0004-a-cascade-judge-for-close-calls.md)), and the agent is tuned by rules written down in advance ([ADR 0005](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0005-how-the-example-agent-is-tuned.md)). All the records are listed in [docs/adr](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/README.md). Working rules for people and coding agents are in [AGENTS.md](https://github.com/dpelezo/agent-launchpad/blob/main/AGENTS.md). To build your own agent on the same loop, start with [Adapting the example to your own agent](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adapting.md). To put it online, follow [the deploy guide](https://github.com/dpelezo/agent-launchpad/blob/main/docs/deploy.md); [traps.md](https://github.com/dpelezo/agent-launchpad/blob/main/docs/traps.md) lists the deploy bugs it's built to avoid.
 
 It grows out of two projects: [docs2mcp](https://github.com/dpelezo/docs2mcp) and [helpdesk-copilot](https://github.com/dpelezo/helpdesk-copilot).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/dpelezo/agent-launchpad/blob/main/LICENSE)
