@@ -221,6 +221,14 @@ jobs:
           (cd "$RUNNER_TEMP" && venv/bin/python -m agent_launchpad.generate --all --no-lock --out all)
           git ls-files example | while read -r f; do cmp "$f" "$RUNNER_TEMP/all/${f#example/}"; done
           test "$(find "$RUNNER_TEMP/all" -type f | wc -l)" -eq "$(git ls-files example | wc -l)"
+      - name: create from the installed wheel (runs uv lock), then the project's own checks
+        run: |
+          "$RUNNER_TEMP/venv/bin/agent-launchpad" create "$RUNNER_TEMP/made" --recipes guards,tracing
+          cd "$RUNNER_TEMP/made"
+          uv sync --locked
+          uv run ruff check .
+          uv run pyright
+          uv run pytest -m unit --cov-fail-under=80
 
   workflows:
     name: workflow audit (zizmor)
