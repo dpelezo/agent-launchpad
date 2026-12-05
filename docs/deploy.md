@@ -30,6 +30,9 @@ On the API service, open **Variables** and add the following. Never put a value 
 | `PRICE_OUTPUT_USD_PER_MTOK` | from the model's price page | Required. What one million output tokens cost. |
 | `RATE_LIMIT_HEADER` | `X-Real-IP` | Railway's edge sets this header to the client's IP and replaces any copy a client sends, so a visitor can't pick their own. |
 | `RATE_LIMIT_PER_MINUTE` | optional, default `10` | Messages per visitor per minute. |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | optional, from a Langfuse project's API keys | Turn tracing on: one trace per chat and per approval. Without them, tracing is off. |
+| `LANGFUSE_HOST` | optional | Defaults to `https://cloud.langfuse.com` (EU). Use `https://us.cloud.langfuse.com` for a US project. |
+| `TRACE_CONTENT` | optional, `1` | Also records the customer's message and the agent's reply in traces. Leave it unset on a public demo unless you want to read what visitors typed. Their email and any secret are never recorded. |
 | `APPROVAL_TOKEN` | a long random string | The secret a person sends to list and decide paused changes. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Without it, approvals are off. |
 
 `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` are only for `docker compose` on your machine. Railway's Postgres doesn't need them.
@@ -47,6 +50,8 @@ curl https://<app>/health    # {"status":"ok"}
 curl https://<app>/ready     # {"ready":true,"checkpointer":"postgres","error":null}
 ```
 
+With the Langfuse keys set, the deploy logs show `tracing to <host>` at startup, and each chat appears in Langfuse as a `chat` trace with its `model.complete` and `tool.lookup_order` steps.
+
 If `/ready` shows an `error`, warm-up failed. The message names what failed, such as a wrong `DATABASE_URL`, and never shows a password. `/chat` answers 503 with the same reason until you fix it and redeploy.
 
 Then open `https://<app>/`, pick a sample customer and ask their question. To check the approval gate, ask to cancel BP-1029 as maya.chen@example.com, then:
@@ -63,6 +68,5 @@ Put the link in the root README, next to "The example agent, in numbers", so a v
 
 ## What this deploy doesn't have yet
 
-- **Tracing** (#102). Langfuse needs a new dependency, so it comes after launch.
 - **The full console** (#7): streaming, an agent panel, and a replay mode when the API is down. That's Milestone 2. Until then, the demo page is one HTML file served by the API.
 - **More than one instance.** The rate limit is kept in memory per process. With several instances, each one counts separately. The daily cap is in Postgres, so it holds across instances.

@@ -40,4 +40,8 @@ These five bugs broke helpdesk-copilot's live demo (its issue #68). Each entry g
 
 - **Symptom:** spans are created, but none ever reach Langfuse, whatever keys are set. ([helpdesk-copilot #86](https://github.com/dpelezo/helpdesk-copilot/issues/86))
 - **Cause:** `tracing.setup()` was only called by the eval scripts. The API never set up an exporter.
-- **Prevented by:** not yet in this template. Tracing is #102. Its test will check that the app sets up tracing at startup, logs whether it's on, and flushes queued spans at shutdown.
+- **Prevented by:** [`app/tracing.py`](../example/app/tracing.py), called by the app's lifespan in [`app/main.py`](../example/app/main.py).
+  - `setup()` runs at startup and logs `tracing to <host>` or `tracing off`.
+  - `shutdown()` flushes queued spans when the app stops.
+  - A second startup in the same process replaces the exporter instead of adding one, so spans are never sent twice.
+  - [`tests/test_tracing.py`](../example/tests/test_tracing.py) runs the app's real startup and shutdown, and checks that a chat's spans were exported by the time the app stopped, in one trace.
