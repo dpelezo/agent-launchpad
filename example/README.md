@@ -4,7 +4,7 @@ This folder is what `agent-launchpad create` will generate: a complete, standalo
 
 It's a support agent for **Brightpath Outfitters**, a fictional outdoor store: it looks up orders (only when the email matches), answers return and shipping policy questions with citations, sends cancellations and address changes to a person for approval, and declines anything else. The store's data is in [`data/store.json`](data/store.json); every name and email in it is made up.
 
-The eval came first, then the agent. Guards, background jobs, caching and the console arrive with the other Milestone 1 issues.
+The eval came first, then the agent. To build your own agent from this one, see [Adapting the example](../docs/adapting.md). Guards, background jobs, caching and the console arrive with the other Milestone 1 issues.
 
 ## The agent
 
