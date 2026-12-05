@@ -28,6 +28,7 @@ from typing import Any, Protocol
 from app.agent import ChatModel
 from app.db import Pool
 from app.llm import Reply
+from app.tracing import tracer
 
 CAP_REACHED_MESSAGE = (
     "This demo has reached today's spending limit. It resets at midnight UTC; please try "
@@ -115,9 +116,14 @@ class MeteredModel:
         temperature: float = 0.0,
         max_tokens: int = 1024,
     ) -> Reply:
-        reply = await self._inner.complete(
-            messages, tools, temperature=temperature, max_tokens=max_tokens
-        )
+        with tracer.start_as_current_span("model.complete") as span:
+            span.set_attribute("model", str(getattr(self._inner, "model", "unknown")))
+            reply = await self._inner.complete(
+                messages, tools, temperature=temperature, max_tokens=max_tokens
+            )
+            span.set_attribute("input_tokens", int(reply.usage.get("prompt_tokens") or 0))
+            span.set_attribute("output_tokens", int(reply.usage.get("completion_tokens") or 0))
+            span.set_attribute("finish_reason", reply.finish_reason or "")
         meter = _meter.get()
         if meter is not None:
             meter.input_tokens += int(reply.usage.get("prompt_tokens") or 0)

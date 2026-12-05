@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.llm import Reply
 from app.store import Store
+from app.tracing import tracer
 
 MAX_STEPS = 6
 MAX_TOKENS = 800
@@ -283,7 +284,10 @@ class StoreAgent:
             if name == "lookup_order":
                 order_id = str(args.get("order_id", "")).strip().upper()
                 tool_calls.append(ToolCall(name=name, args={"order_id": order_id}))
-                facts = self._store.lookup_order(order_id, email, today)
+                with tracer.start_as_current_span("tool.lookup_order") as span:
+                    facts = self._store.lookup_order(order_id, email, today)
+                    span.set_attribute("order_id", order_id)
+                    span.set_attribute("found", facts is not None)
                 if facts is not None:
                     verified[order_id] = facts
                 content = json.dumps(facts if facts else {"found": False, "order_id": order_id})

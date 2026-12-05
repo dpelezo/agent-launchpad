@@ -25,6 +25,8 @@ uv run python -m app.mcp_server            # the same read-only tools over MCP (
 
 **Guards** ([`app/guards.py`](app/guards.py)): `/chat` refuses with a fixed message once a visitor sends more than `RATE_LIMIT_PER_MINUTE` messages a minute (default 10), or once today's spend reaches `DAILY_CAP_USD`. Spend is priced per input and output token from `PRICE_INPUT_USD_PER_MTOK` and `PRICE_OUTPUT_USD_PER_MTOK`, kept per UTC day in Postgres so a restart doesn't reset it, and starts again at midnight UTC. The cap and prices are required: without them `/chat` won't run.
 
+**Tracing** ([`app/tracing.py`](app/tracing.py)): with `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` set, every `/chat` and approval is one trace in Langfuse, sent over OpenTelemetry: the route, the order looked up, citations, tokens and cost per model call. Messages and replies go in only with `TRACE_CONTENT=1`; the customer's email and configured secrets never do.
+
 **Approval gate** ([`app/approvals.py`](app/approvals.py)): when the agent answers a cancellation or address change it can make, code (never the model) pauses its graph in Postgres. The customer gets the reply at once; a person with `APPROVAL_TOKEN` lists pending changes with `GET /approvals` and decides with `POST /approvals/{thread_id}` (`{"approve": true}`), which resumes the graph, even after a restart. Reads never pause. Without `DATABASE_URL`, nothing pauses.
 
 ## The eval

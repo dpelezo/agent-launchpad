@@ -30,7 +30,7 @@ from fastapi.responses import HTMLResponse
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from pydantic import BaseModel, Field
 
-from app import approvals, db, demo, guards
+from app import approvals, db, demo, guards, tracing
 from app.agent import AgentReply, Route, StoreAgent
 from app.llm import ChatClient, LLMError
 from app.store import Store, load_store
@@ -100,11 +100,13 @@ async def shut_down(runtime: Runtime) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    tracing.setup()
     RUNTIME.warmup = asyncio.create_task(warm_up(RUNTIME))
     try:
         yield
     finally:
         await shut_down(RUNTIME)
+        tracing.shutdown()
 
 
 app = FastAPI(title="launchpad example agent", lifespan=lifespan)
@@ -208,15 +210,27 @@ async def chat(
 ) -> ChatResponse:
     today = datetime.now(UTC).date()
     thread_id = str(uuid4()) if RUNTIME.checkpointer is not None else None
-    with guards.metering() as meter:
+    with tracing.tracer.start_as_current_span("chat") as span, guards.metering() as meter:
+        span.set_attribute("thread_id", thread_id or "")
+        span.set_attribute("signed_in", request.email is not None)
+        if tracing.content_enabled():
+            span.set_attribute("message", request.message)
         try:
             reply = await agent.answer(request.message, request.email, today, thread_id)
         except LLMError as error:
             raise HTTPException(status_code=502, detail=f"model call failed: {error}") from None
         finally:
             cost = pricing.cost(meter.input_tokens, meter.output_tokens)
+            span.set_attribute("input_tokens", meter.input_tokens)
+            span.set_attribute("output_tokens", meter.output_tokens)
+            span.set_attribute("cost_usd", cost)
             if cost > 0:
                 await RUNTIME.ledger.add(guards.utc_today(), cost)
+        span.set_attribute("route", reply.route.value)
+        span.set_attribute("order_id", reply.order_id or "")
+        span.set_attribute("citations", reply.citations)
+        if tracing.content_enabled():
+            span.set_attribute("reply", reply.reply)
     if reply.route == Route.NEEDS_APPROVAL and thread_id and RUNTIME.approvals is not None:
         await RUNTIME.approvals.add(thread_id, reply.order_id, request.message)
     return ChatResponse(**reply.model_dump(), thread_id=thread_id)
@@ -261,16 +275,19 @@ async def decide(
     outcome = "approved" if decision.approve else "rejected"
     if not await store.claim(thread_id, outcome, decision.note):
         raise HTTPException(status_code=409, detail="already decided")
-    try:
-        saved = await agent.decide(
-            thread_id,
-            {
-                "approved": decision.approve,
-                "note": decision.note,
-                "decided_at": datetime.now(UTC).isoformat(),
-            },
-        )
-    except Exception:
-        await store.release(thread_id)
-        raise
+    with tracing.tracer.start_as_current_span("approval") as span:
+        span.set_attribute("thread_id", thread_id)
+        span.set_attribute("approved", decision.approve)
+        try:
+            saved = await agent.decide(
+                thread_id,
+                {
+                    "approved": decision.approve,
+                    "note": decision.note,
+                    "decided_at": datetime.now(UTC).isoformat(),
+                },
+            )
+        except Exception:
+            await store.release(thread_id)
+            raise
     return {"thread_id": thread_id, "status": outcome, "approval": saved}
