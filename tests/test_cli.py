@@ -5,40 +5,137 @@ from __future__ import annotations
 import contextlib
 import io
 import sys
+import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from agent_launchpad import cli
+from agent_launchpad import cli, generate
+
+ALL_FIVE = {"postgres", "tracing", "guards", "approvals", "demo"}
 
 
-def run(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
+def run(*argv: str, answers: list[str] | None = None) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    replies: Iterator[str] = iter(answers or [])
+
+    def ask(prompt: str) -> str:
+        print(prompt, end="")
+        return next(replies)
+
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            code = cli.main(list(argv))
+            code = cli.main(list(argv), ask)
         except SystemExit as exit_:
             code = int(exit_.code or 0)
-    return code, out.getvalue()
+    return code, out.getvalue(), err.getvalue()
 
 
-class Cli(unittest.TestCase):
+class Basics(unittest.TestCase):
     def test_recipes_lists_each_with_its_requirements(self) -> None:
-        code, out = run("recipes")
+        code, out, _ = run("recipes")
         self.assertEqual(code, 0)
         self.assertIn("approvals (requires postgres):", out)
         self.assertEqual(len(out.splitlines()), 5)
 
     def test_version(self) -> None:
-        code, out = run("--version")
+        code, out, _ = run("--version")
         self.assertEqual(code, 0)
         self.assertTrue(out.startswith("agent-launchpad "))
 
     def test_no_command_prints_help(self) -> None:
-        code, out = run()
+        code, out, _ = run()
         self.assertEqual(code, 0)
-        self.assertIn("recipes", out)
+        self.assertIn("create", out)
+
+
+class Create(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.out = Path(self.tmp.name) / "my-agent"
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def chosen(self) -> set[str]:
+        recipes_py = (self.out / "app/recipes.py").read_text()
+        return {name for name in ALL_FIVE if f"# >>> recipe: {name}" in recipes_py}
+
+    def test_recipes_flag(self) -> None:
+        code, out, _ = run("create", str(self.out), "--recipes", "guards, demo", "--no-lock")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.chosen(), {"guards", "demo"})
+        self.assertIn("uv run uvicorn app.main:app", out)
+
+    def test_all_reproduces_the_example(self) -> None:
+        code, out, _ = run("create", str(self.out), "--all")
+        self.assertEqual(code, 0)
+        for name in generate.tracked_files():
+            self.assertEqual(
+                (self.out / name).read_bytes(), (generate.EXAMPLE / name).read_bytes(), name
+            )
+        self.assertIn("docker compose up --build", out)
+
+    def test_core(self) -> None:
+        code, _, _ = run("create", str(self.out), "--core", "--no-lock")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.chosen(), set())
+
+    def test_a_missing_requirement_is_an_error(self) -> None:
+        code, _, err = run("create", str(self.out), "--recipes", "approvals", "--no-lock")
+        self.assertEqual(code, 2)
+        self.assertIn("approvals requires postgres", err)
+        self.assertFalse(self.out.exists())
+
+    def test_a_folder_with_files_is_refused(self) -> None:
+        self.out.mkdir()
+        (self.out / "keep.txt").write_text("mine")
+        code, _, err = run("create", str(self.out), "--core", "--no-lock")
+        self.assertEqual(code, 2)
+        self.assertIn("isn't empty", err)
+        self.assertEqual((self.out / "keep.txt").read_text(), "mine")
+
+    def test_without_a_terminal_a_recipe_flag_is_needed(self) -> None:
+        with mock.patch.object(sys.stdin, "isatty", return_value=False):
+            code, _, err = run("create", str(self.out))
+        self.assertEqual(code, 2)
+        self.assertIn("--recipes", err)
+
+    def test_questions_ask_about_postgres_before_approvals(self) -> None:
+        # Order: postgres, approvals (its requirement first), then demo, guards, tracing.
+        with mock.patch.object(sys.stdin, "isatty", return_value=True):
+            code, out, _ = run(
+                "create", str(self.out), "--no-lock", answers=["y", "yes", "n", "", "N"]
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(self.chosen(), {"guards", "postgres", "approvals"})
+        self.assertLess(out.index("Postgres:"), out.index("Approvals:"))
+
+    def test_declining_postgres_skips_approvals(self) -> None:
+        with mock.patch.object(sys.stdin, "isatty", return_value=True):
+            code, out, _ = run("create", str(self.out), "--no-lock", answers=["n", "y", "y", "y"])
+        self.assertEqual(code, 0)
+        self.assertIn("approvals: skipped, it requires postgres", out)
+        self.assertEqual(self.chosen(), {"demo", "guards", "tracing"})
+
+    def test_an_unclear_answer_is_asked_again(self) -> None:
+        with mock.patch.object(sys.stdin, "isatty", return_value=True):
+            code, out, _ = run(
+                "create", str(self.out), "--no-lock", answers=["maybe", "n", "y", "n", "n"]
+            )
+        self.assertEqual(code, 0)
+        self.assertIn("Answer y or n.", out)
+        self.assertEqual(self.chosen(), {"demo"})
+
+    def test_without_uv_the_project_is_still_created(self) -> None:
+        with mock.patch.object(cli.shutil, "which", return_value=None):
+            code, out, _ = run("create", str(self.out), "--core")
+        self.assertEqual(code, 0)
+        self.assertIn("uv isn't on PATH", out)
+        self.assertTrue((self.out / "app/main.py").exists())
 
 
 if __name__ == "__main__":
