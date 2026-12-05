@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.1 (2026-12-05)
+
+### Changed
+
+- `create` names the project after its folder ("My Support Agent" becomes `my-support-agent`), or `--name`. The name goes in `pyproject.toml`, the trace service name and `.agent-launchpad.toml`. Before, every project was called `launchpad-example` (#111, #119).
+- `add` and `update` keep the name. A project made by 0.1.0 has no name line, so it keeps `launchpad-example`, which is what 0.1.0 gave it, and its update to 0.1.1 merges cleanly (tested from PyPI before release).
+- The README's links are full GitHub links, so they work on PyPI too (#120).
+
+### Updating a 0.1.0 project
+
+```bash
+uvx agent-launchpad@0.1.1 update --check   # see what would change
+uvx agent-launchpad@0.1.1 update
+```
+
 ## 0.1.0 (2026-12-05)
 
 The first release: an eval-first agent starter that generates a tested project with the recipes you choose.
