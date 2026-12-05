@@ -43,6 +43,6 @@ agent-launchpad is an eval-first agent starter. Its promise is **confidence you 
 
 ## Project facts
 
-- Python 3.14, managed with [uv](https://docs.astral.sh/uv/). Run commands from `example/` until the CLI package exists (Milestone 3).
+- Python 3.14, managed with [uv](https://docs.astral.sh/uv/), for `example/`; run its commands from `example/`. The `agent-launchpad` package (`src/agent_launchpad/`) supports Python 3.11+ and uses the standard library only: no runtime dependency, ever, without asking. Its tests are `python -m unittest discover tests`, and it borrows ruff and Pyright from `example/` (`uv run --project example ...`).
 - Run locally: `cd example && cp .env.example .env`, fill in values, `docker compose up --build`.
 - `main` changes only through pull requests with passing checks; merges happen when the owner approves.

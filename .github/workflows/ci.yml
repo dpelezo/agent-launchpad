@@ -127,7 +127,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: example/uv.lock
       - name: Generator tests
-        run: uv run --no-project --python 3.14 python -m unittest discover tools -v
+        run: uv run --no-project --python 3.14 python -m unittest discover tests -v
       - name: Every recipe reproduces example/, file for file
         run: uv run --no-project --python 3.14 python tools/generate.py --golden
       - name: Every other valid set of recipes
@@ -190,6 +190,37 @@ jobs:
         env:
           DATABASE_URL: postgresql://launchpad:ci-only-not-a-secret@localhost:5432/launchpad
         run: uv run pytest -m integration --no-cov
+
+  package:
+    name: package (build, wheel contents, install on 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: example/uv.lock
+      - name: Lint and format (ruff pinned in example/)
+        run: |
+          uv run --project example ruff check src tests tools
+          uv run --project example ruff format --check src tests tools
+      - name: Types (Pyright strict, Python 3.11)
+        run: uv run --project example pyright
+      - name: Build the sdist and wheel
+        run: uv build
+      - name: The wheel ships exactly what git tracks
+        run: uv run --no-project --python 3.14 python tools/check_wheel.py dist/*.whl
+      - name: Installed on Python 3.11, the wheel rebuilds example/ byte for byte
+        run: |
+          uv venv --python 3.11 "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv/bin/python" dist/*.whl
+          "$RUNNER_TEMP/venv/bin/agent-launchpad" recipes
+          (cd "$RUNNER_TEMP" && venv/bin/python -m agent_launchpad.generate --all --no-lock --out all)
+          git ls-files example | while read -r f; do cmp "$f" "$RUNNER_TEMP/all/${f#example/}"; done
+          test "$(find "$RUNNER_TEMP/all" -type f | wc -l)" -eq "$(git ls-files example | wc -l)"
 
   workflows:
     name: workflow audit (zizmor)

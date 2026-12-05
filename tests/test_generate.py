@@ -1,4 +1,4 @@
-"""Tests for tools/generate.py. Standard library only: `python -m unittest discover tools`."""
+"""Tests for the generator. Standard library only: `python -m unittest discover tests`."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import generate  # noqa: E402
+from agent_launchpad import generate
 
 ALL_FIVE = {"postgres", "tracing", "guards", "approvals", "demo"}
 
@@ -37,7 +37,10 @@ class FilterBlocks(unittest.TestCase):
         self.assertEqual(generate.filter_blocks(text, set()), "")
 
     def test_blank_lines_left_by_a_dropped_block_are_tidied(self) -> None:
-        text = "x = 1\n\n\n# >>> recipe: a\ny = 2\n# <<< recipe: a\n\n\nz = 3\n\n\n# >>> recipe: b\n# <<< recipe: b\n"
+        text = (
+            "x = 1\n\n\n# >>> recipe: a\ny = 2\n# <<< recipe: a\n\n\n"
+            "z = 3\n\n\n# >>> recipe: b\n# <<< recipe: b\n"
+        )
         self.assertEqual(generate.filter_blocks(text, set(), "f.py"), "x = 1\n\n\nz = 3\n")
 
     def test_bad_markers_are_errors(self) -> None:

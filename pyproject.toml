@@ -1,0 +1,55 @@
+[project]
+name = "agent-launchpad"
+version = "0.1.0.dev0"
+description = "An eval-first agent starter: generate a tested agent project with the recipes you choose."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Domingos Pelezo" }]
+dependencies = []
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Code Generators",
+]
+
+[project.urls]
+Repository = "https://github.com/dpelezo/agent-launchpad"
+Demo = "https://agent-launchpad-production.up.railway.app/"
+
+[project.scripts]
+agent-launchpad = "agent_launchpad.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.33,<2"]
+build-backend = "hatchling.build"
+
+# The wheel carries example/ and the recipe manifests as package data. Normal inclusion
+# honours .gitignore, so .env, .venv and caches never ship; CI checks the wheel's files
+# against `git ls-files` all the same.
+[tool.hatch.build.targets.wheel]
+only-include = ["src/agent_launchpad", "example", "template/recipes"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"example" = "agent_launchpad/_template/example"
+"template/recipes" = "agent_launchpad/_template/recipes"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "example", "template", "tests", "LICENSE", "README.md"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["example"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pyright]
+include = ["src", "tests", "tools"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
