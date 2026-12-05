@@ -6,9 +6,11 @@
 
 One command will give you a working agent, a chat console, an eval set with held-out cases, CI, a daily spending cap and a deploy guide. For each decision your agent makes (which model, which router, which guard), it gives you a researched shortlist and a way to compare them on your own cases, so you choose from your own numbers.
 
-> **Status:** early. Milestone 1 is building the [example agent](example/) that the template will generate. Follow progress in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
+> **Status:** early. The [example agent](example/) that the template will generate is [live](https://agent-launchpad-production.up.railway.app/), with Postgres, a daily dollar cap, a rate limit and an approval gate. Follow progress in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
 
 ## The example agent, in numbers
+
+**[Try the live demo →](https://agent-launchpad-production.up.railway.app/)** Pick a sample customer and ask about an order; under each reply, "How it answered" shows what the agent looked up and cited.
 
 The [example](example/) is a support agent for a fictional outdoor store, running on the open model GLM-5.2. Every change to it was measured twice: on the cases it was tuned on, and on held-out cases it had never seen. A case counts only if it passes on all 3 runs (pass^3). The held-out set was replaced three times, each time it had helped decide what to tune, and each new set was harder than the last. After the last change (#94), on the current set (H51–H69):
 
