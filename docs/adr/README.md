@@ -10,3 +10,4 @@ Each record states one decision, the evidence behind it, and what it costs. Reco
 | [0004](0004-a-cascade-judge-for-close-calls.md) | The default judge is a cascade: a decision model first, a chat model for its uncertain scores | accepted, amended |
 | [0005](0005-how-the-example-agent-is-tuned.md) | Held-out sets retire once they steer a decision, computable facts come from code, and tuning stops by a written rule | accepted |
 | [0006](0006-recipes-plug-in-through-hooks.md) | Recipes plug into the core through hooks, wired by one generated list in `app/recipes.py` | accepted |
+| [0007](0007-update-merges-three-ways.md) | `update` merges three ways with git, from the template version each project records | accepted |

@@ -235,6 +235,8 @@ jobs:
           "$RUNNER_TEMP/venv/bin/agent-launchpad" add guards postgres --project "$RUNNER_TEMP/grown"
           "$RUNNER_TEMP/venv/bin/agent-launchpad" create "$RUNNER_TEMP/both" --recipes guards,postgres
           diff -r "$RUNNER_TEMP/grown" "$RUNNER_TEMP/both"
+      - name: update from an older version, fetched by uv, keeps your edits
+        run: tools/e2e_update.sh dist/*.whl "$RUNNER_TEMP/e2e-update"
 
   workflows:
     name: workflow audit (zizmor)
