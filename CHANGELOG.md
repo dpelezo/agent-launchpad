@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `add` locks the packages a recipe brings in at the template's tested versions, as `create` does, instead of whatever is newest that day. A recipe added later now gives the same `uv.lock` as choosing it at `create`.
+- `langgraph-checkpoint-postgres` is held below 3.3. Version 3.3.0 (2026-12-10) swaps orjson for meteorjson, a new fork, and is held until reviewed.
+
 ## 0.1.2 (2026-12-05)
 
 ### Added

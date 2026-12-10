@@ -15,6 +15,7 @@ import re
 import shutil
 import stat
 import subprocess
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -107,6 +108,27 @@ def merge_blocks(theirs: str, new: str, before: set[str], after: set[str]) -> tu
     return "".join(mine), unplaced
 
 
+PACKAGE = re.compile(r"(?m)^(?=\[\[package\]\]\n)")
+
+
+def seed_lock(mine: str, template: str) -> str:
+    """Append the template's lock entries for packages `mine` lacks.
+
+    `uv lock` treats locked versions as preferences, so the packages a recipe brings in get
+    the versions the template was tested with, as `create` gives them, rather than whatever
+    is newest that day. Entries nothing needs are dropped by the lock that follows.
+    """
+    have = {package["name"] for package in tomllib.loads(mine).get("package", [])}
+    extra = [
+        chunk.rstrip("\n") + "\n"
+        for chunk in PACKAGE.split(template)[1:]
+        if tomllib.loads(chunk)["package"][0]["name"] not in have
+    ]
+    if not extra:
+        return mine
+    return mine.rstrip("\n") + "\n\n" + "\n".join(extra)
+
+
 def add(project: Path, wanted: set[str], *, lock: bool = True, source: Path = EXAMPLE) -> Report:
     recipes = load_recipes()
     unknown = wanted - set(recipes)
@@ -157,5 +179,9 @@ def add(project: Path, wanted: set[str], *, lock: bool = True, source: Path = EX
             report.updated.append(name)
         report.by_hand += [(name, block) for block in unplaced]
     if lock and report.complete and shutil.which("uv") is not None:
+        lockfile = project / "uv.lock"
+        if lockfile.exists() and "uv.lock" in new:
+            seeded = seed_lock(lockfile.read_text(encoding="utf-8"), new["uv.lock"].decode("utf-8"))
+            lockfile.write_text(seeded, encoding="utf-8", newline="")
         subprocess.run(["uv", "lock", "--quiet"], cwd=project, check=True)
     return report
