@@ -9,6 +9,7 @@ agent-launchpad is an eval-first agent starter. Its promise is **confidence you 
 - `example/` is a complete, standalone agent project: exactly what `agent-launchpad create` generates. It is also the golden test for the template (ADR 0002).
 - `docs/adr/` records every design decision. Read the ADRs before proposing a change to the design.
 - Every piece of a generated project is a self-contained recipe with its own files and one wiring step (ADR 0001).
+- A recipe builds and measures; keeping knowledge correct over time belongs to KFaaS, not the template (ADR 0009).
 
 ## Before changing code
 
