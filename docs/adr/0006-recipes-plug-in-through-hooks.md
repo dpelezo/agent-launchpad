@@ -1,6 +1,6 @@
 # 0006: Recipes plug into the core through hooks
 
-- **Status:** accepted (2026-12-04)
+- **Status:** accepted (2026-12-04), amended 2026-12-10 (the `tools()` hook)
 - **Date:** 2026-12-04
 - **Builds on:** [ADR 0001](0001-everything-is-a-recipe.md) (everything is a recipe) and [ADR 0002](0002-example-is-the-golden-output.md) (the example is the golden output)
 
@@ -29,6 +29,7 @@ Two ways were considered for the wiring:
   | `warm_up(runtime)` | in the background warm-up task, in list order | postgres, guards, approvals |
   | `shut_down(runtime)` | when the app stops, in reverse order | postgres, guards, approvals, tracing |
   | `wrap_model(model)` | when the agent is built | guards (metering) |
+  | `tools()` | when the agent is built | knowledge (#131) |
   | `before_chat(chat)` | before the model is called; may refuse with `HTTPException` | guards |
   | `around_chat(chat)` | an async context around the answer, exited even when it fails | guards |
   | `after_reply(chat)` | after a reply, before it's returned | approvals |
@@ -50,3 +51,22 @@ Two ways were considered for the wiring:
 
 - **Comment anchors in core files.** Rejected. Inserting code makes every core file a merge target for `update`, and `add` would have to find anchors in code we didn't write.
 - **FastAPI middleware for guards and tracing.** Rejected. Middleware sees bytes, not the chat. The guards need the parsed request and the reply, and they must run before the agent's dependency waits for warm-up.
+
+## Amendment, 2026-12-10: the `tools()` hook
+
+**Context.** The knowledge recipe (#131, ADR 0009) has to let the agent search a reviewed release. Otherwise its before/after gate measures nothing. None of the existing hooks can give the agent a tool.
+
+**Decision.**
+- `tools()` returns `AgentTool`s (`app/agent.py`). Each has:
+  - an OpenAI function schema;
+  - an async `run(args)` that returns a `ToolResult`: the JSON the model reads, and the ids that result lets the reply cite;
+  - an optional rule added to the system prompt.
+- The runtime collects every recipe's tools when it builds the agent. The model sees them after `lookup_order` and before `respond`, which stays last.
+- **Citations stay code-checked.** An id is citable only once a tool has returned it in that conversation, the same way an order becomes citable only after a verified lookup.
+- **Recipe tools are read-only.** Anything that changes the world goes through approvals, never through a recipe tool.
+- **One name per tool.** Two tools with the same name, or a name the core already uses, are refused when the agent is built.
+
+**Consequences.**
+- With no recipe tools, the model's tool list and the system prompt are exactly as before. No eval result moves.
+- `State` gains `citable`. Threads already saved in Postgres don't have it, so the tool step reads it with a default.
+
