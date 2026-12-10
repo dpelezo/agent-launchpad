@@ -55,6 +55,26 @@ class Merge(unittest.TestCase):
         self.assertIn("XY", merged)
 
 
+class SeedLock(unittest.TestCase):
+    MINE = 'version = 1\n\n[[package]]\nname = "a"\nversion = "1.0"\n'
+    TEMPLATE = (
+        'version = 1\n\n[[package]]\nname = "a"\nversion = "0.9"\n\n'
+        '[[package]]\nname = "b"\nversion = "2.0"\n'
+    )
+
+    def test_a_missing_package_gets_the_templates_entry(self) -> None:
+        seeded = add.seed_lock(self.MINE, self.TEMPLATE)
+        self.assertIn('name = "b"\nversion = "2.0"', seeded)
+
+    def test_a_locked_package_keeps_the_projects_version(self) -> None:
+        seeded = add.seed_lock(self.MINE, self.TEMPLATE)
+        self.assertIn('name = "a"\nversion = "1.0"', seeded)
+        self.assertNotIn('version = "0.9"', seeded)
+
+    def test_nothing_missing_changes_nothing(self) -> None:
+        self.assertEqual(add.seed_lock(self.TEMPLATE, self.MINE), self.TEMPLATE)
+
+
 class Add(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
