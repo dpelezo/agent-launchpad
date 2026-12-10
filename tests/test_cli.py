@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent_launchpad import cli, generate
 
-ALL_FIVE = {"postgres", "tracing", "guards", "approvals", "demo"}
+ALL = {"postgres", "tracing", "guards", "approvals", "demo", "knowledge"}
 
 
 def run(*argv: str, answers: list[str] | None = None) -> tuple[int, str, str]:
@@ -39,7 +39,7 @@ class Basics(unittest.TestCase):
         code, out, _ = run("recipes")
         self.assertEqual(code, 0)
         self.assertIn("approvals (requires postgres):", out)
-        self.assertEqual(len(out.splitlines()), 5)
+        self.assertEqual(len(out.splitlines()), 6)
 
     def test_version(self) -> None:
         code, out, _ = run("--version")
@@ -62,7 +62,7 @@ class Create(unittest.TestCase):
 
     def chosen(self) -> set[str]:
         recipes_py = (self.out / "app/recipes.py").read_text()
-        return {name for name in ALL_FIVE if f"# >>> recipe: {name}" in recipes_py}
+        return {name for name in ALL if f"# >>> recipe: {name}" in recipes_py}
 
     def test_recipes_flag(self) -> None:
         code, out, _ = run("create", str(self.out), "--recipes", "guards, demo", "--no-lock")
@@ -124,10 +124,10 @@ class Create(unittest.TestCase):
         self.assertIn("--recipes", err)
 
     def test_questions_ask_about_postgres_before_approvals(self) -> None:
-        # Order: postgres, approvals (its requirement first), then demo, guards, tracing.
+        # Order: postgres, approvals (its requirement first), then demo, guards, knowledge, tracing.
         with mock.patch.object(sys.stdin, "isatty", return_value=True):
             code, out, _ = run(
-                "create", str(self.out), "--no-lock", answers=["y", "yes", "n", "", "N"]
+                "create", str(self.out), "--no-lock", answers=["y", "yes", "n", "", "n", "N"]
             )
         self.assertEqual(code, 0)
         self.assertEqual(self.chosen(), {"guards", "postgres", "approvals"})
@@ -135,7 +135,7 @@ class Create(unittest.TestCase):
 
     def test_declining_postgres_skips_approvals(self) -> None:
         with mock.patch.object(sys.stdin, "isatty", return_value=True):
-            code, out, _ = run("create", str(self.out), "--no-lock", answers=["n", "y", "y", "y"])
+            code, out, _ = run("create", str(self.out), "--no-lock", answers=["n", "y", "y", "n", "y"])
         self.assertEqual(code, 0)
         self.assertIn("approvals: skipped, it requires postgres", out)
         self.assertEqual(self.chosen(), {"demo", "guards", "tracing"})
@@ -143,7 +143,7 @@ class Create(unittest.TestCase):
     def test_an_unclear_answer_is_asked_again(self) -> None:
         with mock.patch.object(sys.stdin, "isatty", return_value=True):
             code, out, _ = run(
-                "create", str(self.out), "--no-lock", answers=["maybe", "n", "y", "n", "n"]
+                "create", str(self.out), "--no-lock", answers=["maybe", "n", "y", "n", "n", "n"]
             )
         self.assertEqual(code, 0)
         self.assertIn("Answer y or n.", out)
