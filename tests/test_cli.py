@@ -135,7 +135,9 @@ class Create(unittest.TestCase):
 
     def test_declining_postgres_skips_approvals(self) -> None:
         with mock.patch.object(sys.stdin, "isatty", return_value=True):
-            code, out, _ = run("create", str(self.out), "--no-lock", answers=["n", "y", "y", "n", "y"])
+            code, out, _ = run(
+                "create", str(self.out), "--no-lock", answers=["n", "y", "y", "n", "y"]
+            )
         self.assertEqual(code, 0)
         self.assertIn("approvals: skipped, it requires postgres", out)
         self.assertEqual(self.chosen(), {"demo", "guards", "tracing"})
