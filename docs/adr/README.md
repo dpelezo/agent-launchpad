@@ -12,3 +12,4 @@ Each record states one decision, the evidence behind it, and what it costs. Reco
 | [0006](0006-recipes-plug-in-through-hooks.md) | Recipes plug into the core through hooks, wired by one generated list in `app/recipes.py` | accepted |
 | [0007](0007-update-merges-three-ways.md) | `update` merges three ways with git, from the template version each project records | accepted |
 | [0008](0008-drafted-cases-a-person-decides.md) | A coding agent drafts eval cases; a person approves each, and a hash picks the split | accepted |
+| [0009](0009-open-core-line.md) | The knowledge recipe builds a release once; keeping it correct is KFaaS | accepted |
