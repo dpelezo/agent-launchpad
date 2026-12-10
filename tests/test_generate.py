@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent_launchpad import generate
 
-ALL_FIVE = {"postgres", "tracing", "guards", "approvals", "demo"}
+ALL = {"postgres", "tracing", "guards", "approvals", "demo", "knowledge"}
 
 
 class FilterBlocks(unittest.TestCase):
@@ -54,8 +54,8 @@ class FilterBlocks(unittest.TestCase):
 
 
 class Recipes(unittest.TestCase):
-    def test_the_five_recipes_load(self) -> None:
-        self.assertEqual(set(generate.load_recipes()), ALL_FIVE)
+    def test_the_six_recipes_load(self) -> None:
+        self.assertEqual(set(generate.load_recipes()), ALL)
 
     def test_a_requirement_must_be_chosen_too(self) -> None:
         recipes = generate.load_recipes()
@@ -66,9 +66,9 @@ class Recipes(unittest.TestCase):
 
     def test_combinations_are_every_valid_set_but_the_full_one(self) -> None:
         combos = [set(c) for c in generate.combinations(generate.load_recipes())]
-        self.assertEqual(len(combos), 23)  # 2**5 sets, less 8 with approvals alone, less all
+        self.assertEqual(len(combos), 47)  # 2**6 sets, less 16 with approvals alone, less all
         self.assertIn(set(), combos)
-        self.assertNotIn(ALL_FIVE, combos)
+        self.assertNotIn(ALL, combos)
         self.assertFalse(any("approvals" in c and "postgres" not in c for c in combos))
 
     def test_a_with_file_needs_both_recipes(self) -> None:

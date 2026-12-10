@@ -8,6 +8,6 @@
 
 Users run `agent-launchpad create` (the package in `src/agent_launchpad/`). In a checkout, `python tools/generate.py --recipes postgres,guards --out ../my-agent` does the same without installing anything. `--all` gives back `example/`, and `--golden` checks exactly that.
 
-CI checks every valid set of recipes, not just the full one: `--combinations` lists the 23 other valid sets, and each runs lint, Pyright strict, unit tests with the 80% floor and, when it includes postgres, the integration tests against a real Postgres.
+CI checks every valid set of recipes, not just the full one: `--combinations` lists the 47 other valid sets, and each runs lint, Pyright strict, unit tests with the 80% floor and, when it includes postgres, the integration tests against a real Postgres.
 
 `agent-launchpad add` inserts a recipe's blocks into an existing project; `agent-launchpad update` merges a newer template three ways from the version recorded in `.agent-launchpad.toml` ([ADR 0007](../docs/adr/0007-update-merges-three-ways.md)).

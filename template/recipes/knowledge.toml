@@ -1,0 +1,10 @@
+description = "Knowledge: reviewed facts as Markdown blocks in Git, released with a hash, searched by the agent; the release can also come from an MCP server (#131, ADR 0009)."
+requires = []
+files = [
+    "app/knowledge.py",
+    "knowledge/__init__.py",
+    "knowledge/blocks.py",
+    "knowledge/README.md",
+    "tests/test_knowledge.py",
+    "tests/test_knowledge_blocks.py",
+]

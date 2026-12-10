@@ -23,7 +23,7 @@ uv run pytest -m unit                    # no model, no network
 
 | Command | What it does |
 | --- | --- |
-| `agent-launchpad recipes` | Lists the recipes (postgres, guards, approvals, tracing, demo) and what each requires |
+| `agent-launchpad recipes` | Lists the recipes (postgres, guards, approvals, tracing, demo, knowledge) and what each requires |
 | `agent-launchpad create DIR [--recipes a,b \| --all \| --core]` | A new project. Every combination of recipes passes its own lint, types and tests in CI |
 | `agent-launchpad add RECIPE...` | Adds recipes to your project, keeping your edits ([ADR 0006](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0006-recipes-plug-in-through-hooks.md)) |
 | `agent-launchpad update` | Merges a newer template into your project three ways, keeping your edits ([ADR 0007](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0007-update-merges-three-ways.md)) |

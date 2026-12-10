@@ -31,6 +31,11 @@ from app import approvals  # noqa: E402
 
 RECIPES.append(approvals.RECIPE)
 # <<< recipe: approvals
+# >>> recipe: knowledge
+from app import knowledge  # noqa: E402
+
+RECIPES.append(knowledge.RECIPE)
+# <<< recipe: knowledge
 # >>> recipe: demo
 from app import demo  # noqa: E402
 
