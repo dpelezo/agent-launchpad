@@ -38,6 +38,10 @@ jobs:
 # >>> recipe: knowledge
       - name: Knowledge (ids unique, blocks approved, releases match their hash)
         run: uv run python -m knowledge.blocks check
+      - name: Knowledge sources locked, drafts match a fresh resolve
+        run: |
+          uv run python -m knowledge.sources check
+          uv run python -m knowledge.resolve check
 # <<< recipe: knowledge
 
 # >>> recipe: postgres

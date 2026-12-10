@@ -4,7 +4,11 @@ files = [
     "app/knowledge.py",
     "knowledge/__init__.py",
     "knowledge/blocks.py",
+    "knowledge/extract.py",
     "knowledge/README.md",
+    "knowledge/resolve.py",
+    "knowledge/sources.py",
     "tests/test_knowledge.py",
     "tests/test_knowledge_blocks.py",
+    "tests/test_knowledge_factory.py",
 ]
