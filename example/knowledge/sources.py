@@ -20,6 +20,7 @@ A fetch fails, rather than saving the page, when it returns an error, redirects 
 another site, or looks like a bot challenge or an empty page.
 
     uv run python -m knowledge.sources fetch [--id ID ...]
+    uv run python -m knowledge.sources fetch --keep-lock   # CI: texts only; changed ones fail
     uv run python -m knowledge.sources check
 """
 
@@ -264,6 +265,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     get = sub.add_parser("fetch", help="fetch URL sources and lock every source's hash")
     get.add_argument("--id", action="append", help="only these source ids")
+    get.add_argument(
+        "--keep-lock",
+        action="store_true",
+        help="fetch the texts but keep sources.lock.json; fail if a text no longer matches it",
+    )
     sub.add_parser("check", help="every source locked, cached text unchanged")
     args = parser.parse_args(argv)
 
@@ -271,9 +277,17 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         sources = load(root / "sources.toml")
         if args.id:
             sources = [s for s in sources if s.id in set(args.id)]
+        locked = load_lock(root / "sources.lock.json")
         with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=30) as client:
             lock, failures = fetch(sources, client, root)
-        save_lock(lock, root / "sources.lock.json")
+        if args.keep_lock:
+            failures += [
+                f"{s.id}: changed since it was locked; fetch, extract and review again"
+                for s in sources
+                if s.id in lock and lock[s.id]["sha256"] != locked.get(s.id, {}).get("sha256")
+            ]
+        else:
+            save_lock(lock, root / "sources.lock.json")
         for line in failures:
             print(line)
         print(f"{len(sources) - len(failures)} of {len(sources)} sources locked.")

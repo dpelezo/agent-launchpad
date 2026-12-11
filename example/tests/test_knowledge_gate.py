@@ -1,0 +1,146 @@
+"""The before/after gate: raw chunks against the reviewed release, same cases (#131).
+
+Scripted replies only: the gate's own logic is free to test; a real run is paid.
+"""
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app.knowledge import FileSource, Release
+from evals import knowledge_gate
+from evals.knowledge_gate import GateError, RawSource
+from evals.schema import Case
+from knowledge import blocks, sources
+from knowledge.blocks import Block, Source
+from tests.fakes import ScriptedModel, calls, tool_call
+
+pytestmark = pytest.mark.unit
+
+GUIDE = "# Care\n\n" + "\n\n".join(
+    f"Paragraph {n}: waxed jackets need care. " * 3 for n in range(8)
+)
+
+
+def knowledge_root(root: Path) -> Path:
+    (root / "sources").mkdir(parents=True)
+    (root / "sources" / "care.md").write_text(GUIDE)
+    (root / "sources.toml").write_text('[[source]]\nid = "care"\npath = "sources/care.md"\n')
+    sources.save_lock(
+        {"care": {"path": "sources/care.md", "sha256": sources.sha256(GUIDE)}},
+        root / "sources.lock.json",
+    )
+    fact = Block(
+        id="wax-yearly",
+        topics=["care"],
+        sources=[Source(source="care#1", evidence=["waxed jackets need care"])],
+        statement="Re-wax waxed jackets once a year to keep them waterproof.",
+    )
+    blocks.write_blocks([fact], root / "draft")
+    blocks.approve("care", pr=3, date="2026-12-10", root=root)
+    return root
+
+
+CASE = Case.model_validate(
+    {
+        "id": "K01",
+        "input": {"message": "How often should I re-wax my jacket?", "today": "2026-12-10"},
+        "expected": {"route": "policy", "facts": ["once a year"]},
+        "note": "knowledge: re-waxing",
+    }
+)
+
+
+def answer(reply: str, cite: str) -> list[Any]:
+    return [
+        calls(tool_call("search_knowledge", {"query": "re-wax jacket"})),
+        calls(
+            tool_call(
+                "respond",
+                {"route": "policy", "reply": reply, "order_id": None, "citations": [cite]},
+                "r1",
+            )
+        ),
+    ]
+
+
+def test_raw_chunks_come_from_the_locked_sources(tmp_path: Path) -> None:
+    release = asyncio.run(RawSource(knowledge_root(tmp_path), size=200).load())
+    assert release is not None
+    assert release.id == "raw"
+    assert len(release.facts) > 1
+    assert all(f.id.startswith("care#") and len(f.statement) <= 200 for f in release.facts)
+
+
+def test_no_sources_means_no_raw_arm(tmp_path: Path) -> None:
+    assert asyncio.run(RawSource(tmp_path).load()) is None
+
+
+def test_the_gate_scores_both_arms_on_the_same_cases(tmp_path: Path) -> None:
+    root = knowledge_root(tmp_path)
+    model = ScriptedModel(
+        *answer("Paragraphs say waxed jackets need care.", "care#1"),
+        *answer("Re-wax it once a year.", "wax-yearly"),
+    )
+    arms = {"raw": RawSource(root), "release": FileSource(root)}
+    results = asyncio.run(knowledge_gate.gate([CASE], 1, model, "tuning", arms))  # type: ignore[arg-type]
+    raw, release = results["raw"], results["release"]
+    assert (raw["passed"], release["passed"]) == (0, 1)
+    assert raw["scores"][0]["failures"] == ["fact missing: once a year"]  # its citation is fine
+    assert release["agent"] == "live+knowledge:release"
+    assert release["interval_95"][0] > 0
+    assert raw["tokens"] == release["tokens"] == 20
+
+
+def test_an_arm_with_nothing_to_search_stops_before_any_model_call(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class Empty:
+        async def load(self) -> Release | None:
+            return None
+
+    model = ScriptedModel()
+    code = knowledge_gate.main(
+        ["--out", str(tmp_path)],
+        client=model,
+        arms={"raw": Empty(), "release": Empty()},  # type: ignore[arg-type]
+    )
+    assert code == 2
+    assert "raw arm has nothing to search" in capsys.readouterr().out
+    assert model.requests == []
+    with pytest.raises(GateError, match="release arm"):
+        asyncio.run(knowledge_gate.arm_agent("release", model, Empty()))  # type: ignore[arg-type]
+
+
+def test_the_command_line_writes_both_runs_and_compares_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = knowledge_root(tmp_path / "k")
+
+    def only_case(split: str) -> list[Case]:
+        del split
+        return [CASE]
+
+    monkeypatch.setattr(knowledge_gate, "load_cases", only_case)
+    model = ScriptedModel(*answer("Needs care.", "care#1"), *answer("Once a year.", "wax-yearly"))
+    out = tmp_path / "runs"
+    code = knowledge_gate.main(
+        ["--runs", "1", "--out", str(out)],
+        client=model,  # type: ignore[arg-type]
+        arms={"raw": RawSource(root), "release": FileSource(root)},
+    )
+    assert code == 0
+    saved = json.loads((out / "knowledge-release.json").read_text())
+    assert (saved["passed"], saved["total"]) == (1, 1)
+    assert (out / "knowledge-raw.json").is_file()
+    text = capsys.readouterr().out
+    assert "knowledge: raw" in text
+    assert "K01" in text
+
+
+def test_runs_must_be_positive() -> None:
+    with pytest.raises(SystemExit):
+        knowledge_gate.main(["--runs", "0"], client=ScriptedModel())  # type: ignore[arg-type]

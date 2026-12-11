@@ -57,6 +57,16 @@ Reviewed facts your agent can search, kept in Git. The method is the one [collec
 
 CI runs `knowledge.blocks check` (ids unique, published blocks approved, release lines in sequence and matching the published blocks), `knowledge.sources check` and `knowledge.resolve check` (the drafts are what a fresh resolve gives). `knowledge.extract check` re-checks every saved quote against its source; run it locally, where the fetched pages are. To go back, `blocks rollback r0003 --pr N` appends a line pointing at an earlier release; revert the pull requests after it, so the files match its hash again.
 
+## Does the release help? The before/after gate
+
+Write eval cases for the questions your knowledge should answer, scored by the facts the reply must state (`expected.facts`), not by block ids. Then run the gate from **Actions > knowledge gate**, or locally:
+
+```bash
+LLM_TOKEN_BUDGET=200000 uv run python -m evals.knowledge_gate --split tuning --runs 3   # paid
+```
+
+The same agent answers the same cases twice: once searching chunks of your locked sources (what plain retrieval over your docs would see), once searching the reviewed release. It reports both scores with 95% intervals and every case that changed, with a paired test. In CI the sources are fetched with `--keep-lock`, so a page that changed since it was locked stops the run instead of skewing it.
+
 ## Reading the release from an MCP server
 
 Set `KNOWLEDGE_MCP_URL` and the agent reads the current release from that server's `knowledge://release/current` resource instead of these files, with the same hash check. The resource is JSON: `{"id": ..., "hash": ..., "blocks": [...]}`, each block as the files store it. `KNOWLEDGE_MCP_TOKEN`, when set, is sent as a bearer token.
