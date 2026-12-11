@@ -1,11 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-11)
 
 ### Added
 
 - **Your own fields on a knowledge block** (#142). A block's frontmatter may carry a `fields:` mapping for what your project needs beyond the recipe, such as a rule's kind or the facts a guidance page explains. It's hashed with the block, reviewed like the rest, and reaches the agent as `Fact.fields`. A block without it is written and hashed exactly as in 0.2.0, so existing releases stay valid.
 - **The knowledge gate takes your own agent** (#142). A project whose agent isn't the store agent writes one async function that scores an arm, and names it with `--evaluate module:function` or the `KNOWLEDGE_GATE_EVALUATE` repository variable. The arms, the release checks before any model call, and the paired comparison are the same. Without it, the gate runs the store agent exactly as before.
+
+### Updating
+
+```bash
+uvx agent-launchpad@0.2.1 update --check   # what changes, nothing written
+uvx agent-launchpad@0.2.1 update
+```
+
+Only projects with the `knowledge` recipe change. Their releases keep their hash, and the gate runs the store agent as before unless you set `--evaluate`.
 
 ## 0.2.0 (2026-12-11)
 
