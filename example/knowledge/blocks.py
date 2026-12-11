@@ -2,8 +2,8 @@
 
 A block is one fact in one Markdown file. YAML frontmatter holds what the fact rests on:
 its id, topics, the sources it came from with their exact quotes, related blocks, the eval
-cases it should keep passing, and who approved it. The body is the plain statement, so
-GitHub shows a block readably in review.
+cases it should keep passing, any fields of your own, and who approved it. The body is
+the plain statement, so GitHub shows a block readably in review.
 
     knowledge/draft/<topic>/<id>.md       not yet approved
     knowledge/published/<topic>/<id>.md   approved: moved here in a review pull request
@@ -63,13 +63,24 @@ class Block(BaseModel):
     cite: str | None = None  # how a reply cites it (a policy number, a section); else the id
     related: list[str] = Field(default_factory=list[str])
     eval_cases: list[str] = Field(default_factory=list[str])
+    # Your project's own keys (a rule's kind, the rules a guidance page explains, a
+    # citation per source). Hashed with the block and given to the agent as `Fact.fields`;
+    # the recipe never reads them. Left out of the file when empty.
+    fields: dict[str, Any] = Field(default_factory=dict[str, Any])
     version: int = 1
     approved: Approval | None = None
     statement: str = Field(min_length=10)
 
     def data(self) -> dict[str, Any]:
-        """The block as stored and hashed. Unset fields are left out, exactly as in the file."""
-        return self.model_dump(mode="json", exclude_none=True)
+        """The block as stored and hashed. Unset fields are left out, exactly as in the file.
+
+        An empty `fields` is left out too, so a block that doesn't use it hashes as it did
+        before `fields` existed.
+        """
+        data = self.model_dump(mode="json", exclude_none=True)
+        if not data.get("fields"):
+            data.pop("fields", None)
+        return data
 
     @property
     def topic(self) -> str:

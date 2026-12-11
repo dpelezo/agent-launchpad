@@ -28,7 +28,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -55,6 +55,9 @@ class Fact:
     statement: str
     cite: str
     topics: tuple[str, ...]
+    # The block's own `fields:` (a rule's kind, links to other facts), for your agent to
+    # use; the recipe never reads them. Covered by the release hash like the rest.
+    fields: dict[str, Any] = field(default_factory=dict[str, Any], hash=False)
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,7 @@ def checked(release_id: str, expected: str, rows: list[dict[str, Any]]) -> Relea
             statement=str(row["statement"]),
             cite=str(row.get("cite") or row["id"]),
             topics=tuple(str(t) for t in row.get("topics", [])),
+            fields=dict(row.get("fields") or {}),
         )
         for row in sorted(rows, key=lambda row: str(row["id"]))
     )

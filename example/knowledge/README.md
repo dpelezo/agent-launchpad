@@ -51,6 +51,8 @@ Reviewed facts your agent can search, kept in Git. The method is the one [collec
    uv run python -m knowledge.blocks drop returns-3f9a2c1d --pr 12    # a fact that shouldn't ship
    ```
 
+   Need more on a fact than the recipe defines, such as a rule's kind or the other facts a guidance page explains? Put it under `fields:` in the frontmatter. It's yours: hashed with the block, reviewed like the rest, and given to your agent as `Fact.fields`. The recipe never reads it.
+
    Merging the PR approves them. `releases.jsonl` gains one line, with a hash of every published block. A reworded fact keeps its id, so it isn't drafted again.
 
 5. **Release.** At start-up the agent reads the current release and checks it against that hash. A release that doesn't match is refused and shown on `/ready`. Once a release has at least one fact, the agent gets a read-only `search_knowledge` tool, and a reply can cite a fact only after the tool returned it.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Your own fields on a knowledge block** (#142). A block's frontmatter may carry a `fields:` mapping for what your project needs beyond the recipe, such as a rule's kind or the facts a guidance page explains. It's hashed with the block, reviewed like the rest, and reaches the agent as `Fact.fields`. A block without it is written and hashed exactly as in 0.2.0, so existing releases stay valid.
+
 ## 0.2.0 (2026-12-11)
 
 ### Added

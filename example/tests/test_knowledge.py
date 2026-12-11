@@ -77,6 +77,29 @@ async def test_both_sides_compute_the_same_hash(tmp_path: Path) -> None:
     assert knowledge.release_hash(rows) == blocks.release_hash([b.data() for b in published])
 
 
+async def test_project_fields_reach_the_agent_and_are_hash_checked(tmp_path: Path) -> None:
+    tagged = fact(
+        "wax-yearly", "Re-wax waxed jackets once a year.", fields={"kind": "rule", "explains": []}
+    )
+    released(tmp_path, [tagged, FACTS[1]])
+    release = await FileSource(tmp_path).load()
+    assert release is not None
+    by_id = {f.id: f for f in release.facts}
+    assert by_id["wax-yearly"].fields == {"kind": "rule", "explains": []}
+    assert by_id["boot-care"].fields == {}
+    path = tmp_path / "published" / "care" / "wax-yearly.md"
+    path.write_text(path.read_text().replace("kind: rule", "kind: guidance"))
+    with pytest.raises(ReleaseError, match="don't match its hash"):
+        await FileSource(tmp_path).load()
+
+
+async def test_fields_come_over_mcp_too(tmp_path: Path) -> None:
+    tagged = fact("wax-yearly", "Re-wax waxed jackets once a year.", fields={"kind": "rule"})
+    release = await McpSource(mcp_server(payload_of(released(tmp_path, [tagged])))).load()
+    assert release is not None
+    assert release.facts[0].fields == {"kind": "rule"}
+
+
 async def test_an_edited_release_is_refused(tmp_path: Path) -> None:
     released(tmp_path)
     path = tmp_path / "published" / "care" / "tent-seams.md"
