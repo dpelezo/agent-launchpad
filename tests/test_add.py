@@ -55,6 +55,16 @@ class Merge(unittest.TestCase):
         self.assertIn("XY", merged)
 
 
+class Where(unittest.TestCase):
+    def test_the_current_folder_is_this_folder(self) -> None:
+        self.assertEqual(add.where(Path()), "this folder")
+        self.assertEqual(add.where(Path(".")), "this folder")
+
+    def test_any_other_path_is_shown_as_given(self) -> None:
+        self.assertEqual(add.where(Path("../shop")), "../shop")
+        self.assertEqual(add.where(Path("/tmp/My Shop")), "/tmp/My Shop")
+
+
 class SeedLock(unittest.TestCase):
     MINE = 'version = 1\n\n[[package]]\nname = "a"\nversion = "1.0"\n'
     TEMPLATE = (

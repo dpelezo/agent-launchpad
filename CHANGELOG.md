@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- Messages about the current folder say "this folder": `add` used to end with "Added guards to ..". The same applies to `update` and the two errors for a folder that isn't a project.
 - `add` locks the packages a recipe brings in at the template's tested versions, as `create` does, instead of whatever is newest that day. A recipe added later now gives the same `uv.lock` as choosing it at `create`.
 - `langgraph-checkpoint-postgres` is held below 3.3. Version 3.3.0 (2026-12-10) swaps orjson for meteorjson, a new fork, and is held until reviewed.
 

@@ -49,7 +49,9 @@ def installed(project: Path) -> set[str]:
     """The recipes a project has, from the blocks in its `app/recipes.py`."""
     path = project / RECIPES_FILE
     if not path.is_file():
-        raise TemplateError(f"{project} has no {RECIPES_FILE}; was it made by agent-launchpad?")
+        raise TemplateError(
+            f"{where(project)} has no {RECIPES_FILE}; was it made by agent-launchpad?"
+        )
     return set(RECIPE_MARKER.findall(path.read_text(encoding="utf-8")))
 
 
@@ -106,6 +108,11 @@ def merge_blocks(theirs: str, new: str, before: set[str], after: set[str]) -> tu
             end += 1
         mine[at:end] = [*gap_before, *block, *gap_after]
     return "".join(mine), unplaced
+
+
+def where(project: Path) -> str:
+    """How messages name a project folder: "this folder" for the default ".", not "."."""
+    return "this folder" if project == Path() else str(project)
 
 
 PACKAGE = re.compile(r"(?m)^(?=\[\[package\]\]\n)")
