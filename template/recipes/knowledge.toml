@@ -1,7 +1,9 @@
 description = "Knowledge: reviewed facts as Markdown blocks in Git, released with a hash, searched by the agent; the release can also come from an MCP server (#131, ADR 0009)."
 requires = []
 files = [
+    ".github/workflows/knowledge-gate.yml",
     "app/knowledge.py",
+    "evals/knowledge_gate.py",
     "knowledge/__init__.py",
     "knowledge/blocks.py",
     "knowledge/extract.py",
@@ -11,4 +13,5 @@ files = [
     "tests/test_knowledge.py",
     "tests/test_knowledge_blocks.py",
     "tests/test_knowledge_factory.py",
+    "tests/test_knowledge_gate.py",
 ]

@@ -431,3 +431,29 @@ def test_this_projects_knowledge_is_consistent() -> None:
     assert sources.problems() == []
     assert extract.check_saved() == []
     assert resolve.problems() == []
+
+
+def test_fetch_keep_lock_leaves_the_lock_and_fails_on_a_changed_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = project(tmp_path)
+    before = (root / "sources.lock.json").read_text()
+    served = {"body": RETURNS}
+    real = httpx.Client
+
+    def client(**_: Any) -> httpx.Client:
+        def handler(request: httpx.Request) -> httpx.Response:
+            del request
+            return httpx.Response(200, headers={"content-type": "text/plain"}, text=served["body"])
+
+        return real(transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(sources.httpx, "Client", client)
+    assert sources.main(["fetch", "--keep-lock"], root) == 0
+    assert (root / "sources.lock.json").read_text() == before
+    served["body"] = RETURNS + "\nReturns now take 60 days.\n"
+    assert sources.main(["fetch", "--keep-lock"], root) == 1
+    assert "returns: changed since it was locked" in capsys.readouterr().out
+    assert (root / "sources.lock.json").read_text() == before
+    assert sources.main(["fetch"], root) == 0
+    assert (root / "sources.lock.json").read_text() != before
