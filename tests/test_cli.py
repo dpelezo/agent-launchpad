@@ -192,6 +192,27 @@ class AddCommand(unittest.TestCase):
         self.assertIn("--- app/recipes.py", out)
         self.assertIn("RECIPES.append(guards.RECIPE)", out)
 
+    def test_the_default_project_is_called_this_folder_not_a_dot(self) -> None:
+        with contextlib.chdir(self.project):
+            code, out, _ = run("add", "guards", "--no-lock")
+        self.assertEqual(code, 0)
+        self.assertIn("Added guards to this folder.", out)
+        self.assertNotIn("to ..", out)
+        code, out, _ = run("add", "demo", "--project", str(self.project), "--no-lock")
+        self.assertIn(f"Added demo to {self.project}.", out)
+
+    def test_update_on_a_current_project_says_this_folder(self) -> None:
+        with contextlib.chdir(self.project):
+            code, out, _ = run("update")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"^This folder is already on template \S+\.$")
+
+    def test_a_folder_that_isnt_a_project_is_named_too(self) -> None:
+        with contextlib.chdir(self.tmp.name):
+            code, _, err = run("add", "guards", "--no-lock")
+        self.assertEqual(code, 2)
+        self.assertIn("error: this folder has no app/recipes.py", err)
+
     def test_a_missing_requirement_exits_2(self) -> None:
         code, _, err = run("add", "approvals", "--project", str(self.project), "--no-lock")
         self.assertEqual(code, 2)

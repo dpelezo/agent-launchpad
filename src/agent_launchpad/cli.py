@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from agent_launchpad import __version__
-from agent_launchpad.add import add
+from agent_launchpad.add import add, where
 from agent_launchpad.generate import (
     DEFAULT_NAME,
     Recipe,
@@ -120,7 +120,7 @@ def add_command(args: argparse.Namespace) -> int:
         for name, block in report.by_hand:
             print(f"--- {name}\n{block}")
         return 1
-    print(f"\nAdded {', '.join(sorted(wanted))} to {project}.")
+    print(f"\nAdded {', '.join(sorted(wanted))} to {where(project)}.")
     if ".env.example" in report.updated:
         print("  .env.example has new settings: copy them into .env")
     print("  uv sync && uv run pytest -m unit")
@@ -131,7 +131,8 @@ def update_command(args: argparse.Namespace) -> int:
     project: Path = args.project
     changes = plan(project, from_version=args.from_version)
     if changes.base_version == changes.new_version:
-        print(f"{project} is already on template {changes.new_version}.")
+        folder = where(project)
+        print(f"{folder[0].upper()}{folder[1:]} is already on template {changes.new_version}.")
         return 0
     print(f"Template {changes.base_version} -> {changes.new_version}:")
     for name in changes.written:
@@ -169,7 +170,9 @@ DRAFT_STEPS = """Drafting eval cases: your coding agent drafts, you decide (eval
 def eval_command(args: argparse.Namespace) -> int:
     project: Path = args.project
     if not (project / DRAFTS_MODULE).is_file():
-        raise TemplateError(f"{project} has no {DRAFTS_MODULE}; run `agent-launchpad update` first")
+        raise TemplateError(
+            f"{where(project)} has no {DRAFTS_MODULE}; run `agent-launchpad update` first"
+        )
     if args.action == "draft":
         print(DRAFT_STEPS)
         return 0
