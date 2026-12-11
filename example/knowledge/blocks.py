@@ -36,7 +36,17 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 ROOT = Path(__file__).parent
-ID = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+# Any id without spaces or slashes: "returns-window", or a legal one like "12cfr1006.14(a):413e19".
+ID = re.compile(r"^[^\s/\\]+$")
+UNSAFE = re.compile(r"[^a-z0-9._-]+")
+
+
+def file_stem(block_id: str) -> str:
+    """The id as a file name: lower case, each run of other characters replaced by "-".
+
+    An id made only of lower-case letters, digits, ".", "_" and "-" is its own file name.
+    """
+    return UNSAFE.sub("-", block_id.lower())
 
 
 class Source(BaseModel):
@@ -88,7 +98,7 @@ class Block(BaseModel):
 
     @property
     def filename(self) -> str:
-        return f"{self.id}.md"
+        return f"{file_stem(self.id)}.md"
 
 
 class Release(BaseModel):
@@ -238,6 +248,14 @@ def problems(root: Path = ROOT) -> list[str]:
     ids = [b.id for b in [*published, *drafts]]
     found += [f"{i}: appears twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
     known = set(ids)
+    stems: dict[str, list[str]] = {}
+    for block in [*published, *drafts]:
+        stems.setdefault(block.filename, []).append(block.id)
+    found += [
+        f"{', '.join(sorted(set(same)))}: share the file name {name}"
+        for name, same in sorted(stems.items())
+        if len(set(same)) > 1
+    ]
     for block in published:
         if block.approved is None:
             found.append(f"{block.id}: published without an approval")

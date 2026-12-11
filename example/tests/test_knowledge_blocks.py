@@ -45,7 +45,7 @@ def test_unset_fields_stay_out_of_the_file_and_the_hash() -> None:
 @pytest.mark.parametrize(
     "bad",
     [
-        {"id": "Has Spaces"},
+        {"id": "has spaces"},
         {"topics": []},
         {"sources": []},
         {"statement": "short"},
@@ -55,6 +55,69 @@ def test_unset_fields_stay_out_of_the_file_and_the_hash() -> None:
 def test_a_malformed_block_is_refused(bad: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         block("a-fact", **bad)
+
+
+def test_project_fields_round_trip_and_count_in_the_hash() -> None:
+    plain = block("a-fact")
+    tagged = block("a-fact", fields={"kind": "rule", "explains": ["b-fact"]})
+    assert blocks.parse(blocks.render(tagged)) == tagged
+    assert "fields:" in blocks.render(tagged)
+    assert tagged.data()["fields"] == {"kind": "rule", "explains": ["b-fact"]}
+    assert blocks.release_hash([tagged.data()]) != blocks.release_hash([plain.data()])
+
+
+def test_empty_fields_leave_the_file_and_hash_as_before() -> None:
+    plain = block("a-fact")
+    assert "fields" not in blocks.render(plain)
+    assert "fields" not in plain.data()
+    assert blocks.parse(blocks.render(plain)).data() == plain.data()
+
+
+def test_a_block_hashes_exactly_as_in_0_2_0() -> None:
+    """Pinned from 0.2.0's code: `fields` and natural ids must not change any release."""
+    pinned = Block(
+        id="returns-window",
+        topics=["returns"],
+        sources=[Source(source="help/returns", evidence=["Returns within 30 days."])],
+        cite="Returns policy",
+        related=["other"],
+        eval_cases=["T03"],
+        approved=blocks.Approval(by="ana", pr=12, date="2026-12-10"),
+        statement="Unworn items can be returned within 30 days of delivery.",
+    )
+    assert pinned.filename == "returns-window.md"
+    assert blocks.release_hash([pinned.data()]) == (
+        "522254446308ed19338aa1e6d753ebae25b8e447c719007aa1628a4455774c28"
+    )
+
+
+@pytest.mark.parametrize("block_id", ["returns-window", "a.b_c-1", "x-", "2026.policy"])
+def test_an_id_that_was_valid_before_is_its_own_file_name(block_id: str) -> None:
+    assert blocks.file_stem(block_id) == block_id
+    assert block(block_id).filename == f"{block_id}.md"
+
+
+def test_a_natural_id_is_kept_and_named_safely_on_disk(tmp_path: Path) -> None:
+    legal = block("12cfr1006.14(b)(2)(i)(A):78b0f7")
+    assert legal.filename == "12cfr1006.14-b-2-i-a-78b0f7.md"
+    assert blocks.parse(blocks.render(legal)).id == "12cfr1006.14(b)(2)(i)(A):78b0f7"
+    drafts(tmp_path, legal)
+    blocks.approve("returns", pr=5, date="2026-12-11", root=tmp_path)
+    assert blocks.problems(tmp_path) == []
+    (path,) = (tmp_path / "published").rglob("*.md")
+    assert path.name == legal.filename
+
+
+def test_two_ids_with_one_file_name_are_refused(tmp_path: Path) -> None:
+    blocks.write_blocks([block("rule(a")], tmp_path / "draft")
+    blocks.write_blocks([block("rule:a", topic="other")], tmp_path / "draft")
+    assert blocks.problems(tmp_path) == ["rule(a, rule:a: share the file name rule-a.md"]
+
+
+@pytest.mark.parametrize("block_id", ["has space", "a/b", "a\\b", ""])
+def test_an_id_with_a_space_or_slash_is_refused(block_id: str) -> None:
+    with pytest.raises(ValidationError):
+        block(block_id)
 
 
 def test_text_without_frontmatter_is_refused() -> None:
