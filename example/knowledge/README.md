@@ -4,36 +4,58 @@ Reviewed facts your agent can search, kept in Git. The method is the one [collec
 
 ## How a fact gets to the agent
 
-1. **Draft.** Each fact is one Markdown file in `draft/<topic>/<id>.md`. The YAML frontmatter says what it rests on: its sources, with the source's exact words as evidence. The body is the statement the agent will read.
+1. **List your sources** in `sources.toml`: help-center pages by URL, or files in this repo by path. Then lock them:
+
+   ```bash
+   uv run python -m knowledge.sources fetch
+   ```
+
+   Pages are kept in `.cache/` (ignored by git). `sources.lock.json` is committed instead, with each source's hash. A page that errors, redirects to another site, or looks like a bot challenge isn't saved. Extraction reads a source only while it still matches its hash.
+
+2. **Say what the agent needs to know** in `topics.toml`: each topic has a title and the sources to read for it. Then extract:
+
+   ```bash
+   LLM_TOKEN_BUDGET=200000 uv run python -m knowledge.extract run   # paid: one call per topic and passage
+   ```
+
+   Each fact comes back with the source's exact words as evidence. Code keeps a fact only if every quote is really in the passage; the rest are listed, with the reason, in `extracted/report.json`. Replies are cached, so a second run with the same sources is free.
+
+3. **Resolve into drafts.** No model:
+
+   ```bash
+   uv run python -m knowledge.resolve draft
+   ```
+
+   Exact duplicates merge, keeping every source. Near duplicates link to each other in `related`. Facts from different sources that give different numbers (14 days against 30) are listed in `extracted/review.json` as conflicts for the reviewer to settle. Each draft is one Markdown file in `draft/<topic>/<id>.md`:
 
    ```markdown
    ---
-   id: returns-window
+   id: returns-3f9a2c1d
    topics: [returns]
    sources:
-   - source: help-center/returns
+   - source: returns#1
      evidence:
      - Unworn items can be returned within 30 days of delivery.
-   cite: Returns policy
+   cite: Returns
    related: []
-   eval_cases: [T03]
+   eval_cases: []
    version: 1
    ---
    Unworn items can be returned within 30 days of delivery.
    ```
 
-2. **Review as a pull request.** Open a PR with a topic's drafts and review them like code: reword a statement, drop a fact, fix the evidence. When they're right, move them in the same PR:
+4. **Review as a pull request.** Open a PR with a topic's drafts and review them like code: reword a statement, settle a conflict, drop a fact, link the eval cases a fact should keep passing. When they're right, in the same PR:
 
    ```bash
    uv run python -m knowledge.blocks approve --topic returns --pr 12   # stamps them, appends a release
-   uv run python -m knowledge.blocks drop returns-window --pr 12      # a fact that shouldn't ship
+   uv run python -m knowledge.blocks drop returns-3f9a2c1d --pr 12    # a fact that shouldn't ship
    ```
 
-   Merging the PR approves them. `releases.jsonl` gains one line, with a hash of every published block.
+   Merging the PR approves them. `releases.jsonl` gains one line, with a hash of every published block. A reworded fact keeps its id, so it isn't drafted again.
 
-3. **Release.** At start-up the agent reads the current release and checks it against that hash. A release that doesn't match is refused and shown on `/ready`. Once a release has at least one fact, the agent gets a read-only `search_knowledge` tool, and a reply can cite a fact only after the tool returned it.
+5. **Release.** At start-up the agent reads the current release and checks it against that hash. A release that doesn't match is refused and shown on `/ready`. Once a release has at least one fact, the agent gets a read-only `search_knowledge` tool, and a reply can cite a fact only after the tool returned it.
 
-`uv run python -m knowledge.blocks check` runs in CI: ids are unique, every published block is approved, and the release lines are in sequence and match the published blocks. To go back, `rollback r0003 --pr N` appends a line pointing at an earlier release; revert the pull requests after it, so the files match its hash again.
+CI runs `knowledge.blocks check` (ids unique, published blocks approved, release lines in sequence and matching the published blocks), `knowledge.sources check` and `knowledge.resolve check` (the drafts are what a fresh resolve gives). `knowledge.extract check` re-checks every saved quote against its source; run it locally, where the fetched pages are. To go back, `blocks rollback r0003 --pr N` appends a line pointing at an earlier release; revert the pull requests after it, so the files match its hash again.
 
 ## Reading the release from an MCP server
 

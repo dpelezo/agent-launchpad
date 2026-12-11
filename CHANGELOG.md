@@ -5,6 +5,7 @@
 ### Added
 
 - **The `knowledge` recipe** (#131, ADR 0009). Facts live as Markdown blocks in `knowledge/`, each with its sources' exact words. They're reviewed as pull requests (`python -m knowledge.blocks approve | drop | rollback | check`) and released with a hash. The agent loads the current release at start-up, refuses one that doesn't match its hash, and gets a read-only `search_knowledge` tool once the release has a fact. A reply can cite a fact only after the tool returned it. Set `KNOWLEDGE_MCP_URL` to read the release from an MCP server (KFaaS or your own) instead of the files. Adds PyYAML to projects that choose it.
+- **Building a release, in the `knowledge` recipe** (#131). `knowledge.sources fetch` locks each listed source (a URL or a file in the repo) by the hash of its text. Pages stay in an ignored cache, and errors, other-site redirects and bot challenges are refused. `knowledge.extract run` makes one model call per topic and passage, keeps a fact only when code finds every quote in the passage, caches replies, and stops at the token budget. `knowledge.resolve draft` writes the review drafts without a model: exact duplicates merged, near duplicates linked, and conflicting numbers listed for the reviewer. The generated CI checks that sources are locked and drafts are current.
 - **A `tools()` hook for recipes** (ADR 0006, amended): a recipe can give the agent read-only tools, and citations stay checked in code.
 
 ### Fixed
