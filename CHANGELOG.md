@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-11)
 
 ### Added
 
@@ -14,6 +14,16 @@
 - Messages about the current folder say "this folder": `add` used to end with "Added guards to ..". The same applies to `update` and the two errors for a folder that isn't a project.
 - `add` locks the packages a recipe brings in at the template's tested versions, as `create` does, instead of whatever is newest that day. A recipe added later now gives the same `uv.lock` as choosing it at `create`.
 - `langgraph-checkpoint-postgres` is held below 3.3. Version 3.3.0 (2026-12-10) swaps orjson for meteorjson, a new fork, and is held until reviewed.
+
+### Updating
+
+```bash
+uvx agent-launchpad@0.2.0 update --check   # what changes, nothing written
+uvx agent-launchpad@0.2.0 update
+uvx agent-launchpad@0.2.0 add knowledge    # optional: the new recipe
+```
+
+`update` brings the `tools()` hook and the fixes. The `knowledge` recipe is opt-in: `add` it when you want it. A project with no recipe tools behaves exactly as before.
 
 ## 0.1.2 (2026-12-05)
 
