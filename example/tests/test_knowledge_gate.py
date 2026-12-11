@@ -54,6 +54,11 @@ CASE = Case.model_validate(
 )
 
 
+def only_case(split: str) -> list[Case]:
+    del split
+    return [CASE]
+
+
 def answer(reply: str, cite: str) -> list[Any]:
     return [
         calls(tool_call("search_knowledge", {"query": "re-wax jacket"})),
@@ -86,7 +91,10 @@ def test_the_gate_scores_both_arms_on_the_same_cases(tmp_path: Path) -> None:
         *answer("Re-wax it once a year.", "wax-yearly"),
     )
     arms = {"raw": RawSource(root), "release": FileSource(root)}
-    results = asyncio.run(knowledge_gate.gate([CASE], 1, model, "tuning", arms))  # type: ignore[arg-type]
+    run = knowledge_gate.GateRun("tuning", 1, model)  # type: ignore[arg-type]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(knowledge_gate, "load_cases", only_case)
+        results = asyncio.run(knowledge_gate.gate(arms, knowledge_gate.store_evaluate, run))
     raw, release = results["raw"], results["release"]
     assert (raw["passed"], release["passed"]) == (0, 1)
     assert raw["scores"][0]["failures"] == ["fact missing: once a year"]  # its citation is fine
@@ -112,17 +120,13 @@ def test_an_arm_with_nothing_to_search_stops_before_any_model_call(
     assert "raw arm has nothing to search" in capsys.readouterr().out
     assert model.requests == []
     with pytest.raises(GateError, match="release arm"):
-        asyncio.run(knowledge_gate.arm_agent("release", model, Empty()))  # type: ignore[arg-type]
+        asyncio.run(knowledge_gate.load_arms({"release": Empty()}))
 
 
 def test_the_command_line_writes_both_runs_and_compares_them(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = knowledge_root(tmp_path / "k")
-
-    def only_case(split: str) -> list[Case]:
-        del split
-        return [CASE]
 
     monkeypatch.setattr(knowledge_gate, "load_cases", only_case)
     model = ScriptedModel(*answer("Needs care.", "care#1"), *answer("Once a year.", "wax-yearly"))
@@ -144,3 +148,64 @@ def test_the_command_line_writes_both_runs_and_compares_them(
 def test_runs_must_be_positive() -> None:
     with pytest.raises(SystemExit):
         knowledge_gate.main(["--runs", "0"], client=ScriptedModel())  # type: ignore[arg-type]
+
+
+async def counted(arm: str, release: Release, run: knowledge_gate.GateRun) -> dict[str, Any]:
+    """A project's own scorer: here, one case that passes when the arm has a block id."""
+    passed = any(f.id == "wax-yearly" for f in release.facts)
+    return {
+        "agent": f"mine:{arm}",
+        "runs": run.runs,
+        "judge": None,
+        "scores": [{"case_id": "R1", "passed": passed}],
+    }
+
+
+def test_a_project_scores_the_arms_with_its_own_evaluate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = knowledge_root(tmp_path / "k")
+    model = ScriptedModel()
+    code = knowledge_gate.main(
+        ["--runs", "1", "--out", str(tmp_path / "runs"), "--evaluate", f"{__name__}:counted"],
+        client=model,  # type: ignore[arg-type]
+        arms={"raw": RawSource(root), "release": FileSource(root)},
+    )
+    assert code == 0
+    assert model.requests == []  # this evaluate never called the model
+    saved = json.loads((tmp_path / "runs" / "knowledge-release.json").read_text())
+    assert saved["agent"] == "mine:release"
+    out = capsys.readouterr().out
+    assert "R1" in out
+
+
+def test_the_evaluate_setting_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("KNOWLEDGE_GATE_EVALUATE", f"{__name__}:counted")
+    captured: dict[str, Any] = {}
+
+    async def fake_gate(
+        arms: Any, evaluate: knowledge_gate.Evaluate, run: knowledge_gate.GateRun
+    ) -> dict[str, dict[str, Any]]:
+        del arms, run
+        captured["evaluate"] = evaluate
+        raise GateError("stop here")
+
+    monkeypatch.setattr(knowledge_gate, "gate", fake_gate)
+    assert knowledge_gate.main(["--runs", "1"], client=ScriptedModel(), arms={}) == 2  # type: ignore[arg-type]
+    assert captured["evaluate"] is counted
+
+
+def test_the_evaluate_setting_is_checked() -> None:
+    assert knowledge_gate.load_evaluate("") is knowledge_gate.store_evaluate
+    with pytest.raises(ValueError, match="module:function"):
+        knowledge_gate.load_evaluate("no_colon")
+    with pytest.raises(SystemExit):
+        knowledge_gate.main(["--evaluate", "evals.missing:thing"], client=ScriptedModel())  # type: ignore[arg-type]
+    with pytest.raises(SystemExit):
+        knowledge_gate.main(["--evaluate", f"{__name__}:nothing"], client=ScriptedModel())  # type: ignore[arg-type]
+
+
+def test_a_loaded_release_is_served_as_is(tmp_path: Path) -> None:
+    release = asyncio.run(FileSource(knowledge_root(tmp_path)).load())
+    assert release is not None
+    assert asyncio.run(knowledge_gate.Loaded(release).load()) is release
