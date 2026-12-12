@@ -70,7 +70,7 @@ Every run, with its interval and every movement explained, is in [the results lo
 - **Protect your demo:** a daily dollar cap, a rate limit per visitor, and human approval before risky actions.
 - **Keep cost down:** recorded replies, so tests and re-scoring cost nothing. Prompt and embedding caches are planned (#6).
 - **Deploy on free tiers,** with the traps we already hit written down.
-- **Set the rules for coding agents:** AGENTS.md and skills, so Claude Code, pi and others follow the same discipline.
+- **Set the rules for coding agents:** AGENTS.md and skills, so Claude Code, pi and others follow the same discipline. An agent shouldn't grade its own code, so add an independent pull-request reviewer too: [Qodo](https://docs.qodo.ai/open-source-program) is free for public open-source repositories on GitHub.
 
 ## Reviewed knowledge
 
