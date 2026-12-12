@@ -70,6 +70,20 @@ async def test_a_file_release_loads_with_its_facts(tmp_path: Path) -> None:
     assert release.facts[0].cite == "boot-care"  # no cite: the id
 
 
+async def test_a_fact_carries_its_sources_in_order(tmp_path: Path) -> None:
+    two = fact("two-sources", "Re-wax waxed jackets once a year.").model_copy(
+        update={
+            "sources": [
+                Source(source="help/care#2", evidence=["once a year"]),
+                Source(source="https://example.com/wax", evidence=["re-wax"]),
+            ]
+        }
+    )
+    release = await FileSource(released(tmp_path, [two])).load()
+    assert release is not None
+    assert release.facts[0].sources == ("help/care#2", "https://example.com/wax")
+
+
 async def test_both_sides_compute_the_same_hash(tmp_path: Path) -> None:
     released(tmp_path)
     rows = [knowledge.read_block(p.read_text()) for p in (tmp_path / "published").rglob("*.md")]

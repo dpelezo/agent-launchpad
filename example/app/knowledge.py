@@ -55,6 +55,9 @@ class Fact:
     statement: str
     cite: str
     topics: tuple[str, ...]
+    # Where the fact comes from: each source's reference, in the block's order (a source
+    # id, a URL or a passage id), so your agent can point a reader at it.
+    sources: tuple[str, ...] = ()
     # The block's own `fields:` (a rule's kind, links to other facts), for your agent to
     # use; the recipe never reads them. Covered by the release hash like the rest.
     fields: dict[str, Any] = field(default_factory=dict[str, Any], hash=False)
@@ -84,6 +87,7 @@ def checked(release_id: str, expected: str, rows: list[dict[str, Any]]) -> Relea
             statement=str(row["statement"]),
             cite=str(row.get("cite") or row["id"]),
             topics=tuple(str(t) for t in row.get("topics", [])),
+            sources=tuple(str(s["source"]) for s in row.get("sources", [])),
             fields=dict(row.get("fields") or {}),
         )
         for row in sorted(rows, key=lambda row: str(row["id"]))

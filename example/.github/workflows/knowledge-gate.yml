@@ -11,7 +11,8 @@ name: knowledge gate
 # Needs (Settings > Secrets and variables > Actions): the OPENROUTER_API_KEY secret (or
 # LLM_API_KEY with the LLM_BASE_URL variable) and the LLM_MODEL variable. Optional: the
 # LLM_EXTRA_BODY variable to pin one host, so a score never moves because another answered;
-# the KNOWLEDGE_GATE_EVALUATE variable (module:function) when your agent isn't the store agent.
+# the KNOWLEDGE_GATE_EVALUATE variable (module:function) when your agent isn't the store agent,
+# and KNOWLEDGE_GATE_RAW (module:function) when your raw arm isn't chunks of knowledge/sources.
 
 on:
   workflow_dispatch:
@@ -69,6 +70,7 @@ jobs:
           LLM_MODEL: ${{ vars.LLM_MODEL }}
           LLM_EXTRA_BODY: ${{ vars.LLM_EXTRA_BODY }}
           KNOWLEDGE_GATE_EVALUATE: ${{ vars.KNOWLEDGE_GATE_EVALUATE }}
+          KNOWLEDGE_GATE_RAW: ${{ vars.KNOWLEDGE_GATE_RAW }}
           LLM_RECORDING: record
           LLM_RECORDING_PATH: .eval-runs/knowledge-gate.jsonl
         run: |

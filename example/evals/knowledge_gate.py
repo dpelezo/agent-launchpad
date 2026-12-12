@@ -24,8 +24,10 @@ Paid: two arms x cases x runs agent calls. Writes `.eval-runs/knowledge-raw.json
 Your own agent: by default each arm runs this project's store agent on `evals/cases`. A
 project with another agent and scorer writes one async function that scores an arm (see
 `Evaluate`) and names it with `--evaluate module:function`, or the
-KNOWLEDGE_GATE_EVALUATE setting, which the workflow reads from a repository variable. The
-arms, the release checks and the paired comparison stay the same.
+KNOWLEDGE_GATE_EVALUATE setting, which the workflow reads from a repository variable. A
+project that already cuts its sources its own way names its raw arm the same way:
+`--raw module:function`, or KNOWLEDGE_GATE_RAW. The release checks and the paired
+comparison stay the same.
 """
 
 from __future__ import annotations
@@ -173,6 +175,21 @@ async def gate(
     return {arm: await evaluate(arm, release, run) for arm, release in releases.items()}
 
 
+def load_raw(spec: str) -> ReleaseSource:
+    """`module:function` returning the raw arm's source; empty for chunks of the locked sources.
+
+    For a project that already cuts its sources its own way, so the raw arm reads what
+    its earlier runs read.
+    """
+    if not spec:
+        return RawSource()
+    module, _, name = spec.partition(":")
+    if not module or not name:
+        raise ValueError(f"--raw wants module:function, not {spec!r}")
+    source: ReleaseSource = getattr(importlib.import_module(module), name)()
+    return source
+
+
 def load_evaluate(spec: str) -> Evaluate:
     """`module:function`, such as `evals.rights_gate:evaluate`; empty for the store agent."""
     if not spec:
@@ -198,14 +215,23 @@ def main(
         default=os.environ.get("KNOWLEDGE_GATE_EVALUATE", ""),
         help="module:function that scores one arm (default: the store agent)",
     )
+    parser.add_argument(
+        "--raw",
+        default=os.environ.get("KNOWLEDGE_GATE_RAW", ""),
+        help="module:function returning the raw arm's source (default: chunks of the "
+        "locked sources)",
+    )
     args = parser.parse_args(argv)
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     try:
         evaluate = load_evaluate(args.evaluate)
+        chosen: Mapping[str, ReleaseSource] = arms or {
+            "raw": load_raw(args.raw),
+            "release": FileSource(),
+        }
     except (ValueError, ImportError, AttributeError) as error:
         parser.error(str(error))
-    chosen: Mapping[str, ReleaseSource] = arms or {"raw": RawSource(), "release": FileSource()}
     model: ChatModel = client or ChatClient.from_env()
     try:
         results = asyncio.run(gate(chosen, evaluate, GateRun(args.split, args.runs, model)))

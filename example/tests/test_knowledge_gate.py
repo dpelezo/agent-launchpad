@@ -209,3 +209,31 @@ def test_a_loaded_release_is_served_as_is(tmp_path: Path) -> None:
     release = asyncio.run(FileSource(knowledge_root(tmp_path)).load())
     assert release is not None
     assert asyncio.run(knowledge_gate.Loaded(release).load()) is release
+
+
+def project_raw() -> RawSource:
+    """A project's own raw arm: here, chunks of 200 characters."""
+    return RawSource(size=200)
+
+
+def test_a_project_names_its_own_raw_arm(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert isinstance(knowledge_gate.load_raw(""), RawSource)
+    assert knowledge_gate.load_raw(f"{__name__}:project_raw").size == 200  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="module:function"):
+        knowledge_gate.load_raw("no_colon")
+    monkeypatch.setenv("KNOWLEDGE_GATE_RAW", f"{__name__}:project_raw")
+    captured: dict[str, Any] = {}
+
+    async def fake_gate(
+        arms: Any, evaluate: knowledge_gate.Evaluate, run: knowledge_gate.GateRun
+    ) -> dict[str, dict[str, Any]]:
+        del evaluate, run
+        captured["arms"] = arms
+        raise GateError("stop here")
+
+    monkeypatch.setattr(knowledge_gate, "gate", fake_gate)
+    assert knowledge_gate.main(["--runs", "1"], client=ScriptedModel()) == 2  # type: ignore[arg-type]
+    assert captured["arms"]["raw"].size == 200
+    assert isinstance(captured["arms"]["release"], FileSource)
+    with pytest.raises(SystemExit):
+        knowledge_gate.main(["--raw", f"{__name__}:nothing"], client=ScriptedModel())  # type: ignore[arg-type]
