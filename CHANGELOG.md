@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 (2026-12-11)
 
 ### Added
 
@@ -10,6 +10,15 @@
 ### Documentation
 
 - The README (also the PyPI description) covers the `knowledge` recipe and its before/after gate. Its status line no longer names a version, so it can't go stale again: 0.2.0 to 0.2.2 shipped still saying "early (0.1.x)".
+
+### Updating
+
+```bash
+uvx agent-launchpad@0.2.3 update --check   # what changes, nothing written
+uvx agent-launchpad@0.2.3 update
+```
+
+Only projects with the `knowledge` recipe change: `app/knowledge.py`, `evals/knowledge_gate.py`, the gate workflow, the README and the tests. The format and release hashes stay the same.
 
 ## 0.2.2 (2026-12-11)
 
