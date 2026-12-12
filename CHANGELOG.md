@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Knowledge block ids can be natural** (#142). An id may hold any characters except spaces and slashes, such as a legal citation like `12cfr1006.14(a):413e19`. The file name is the id in lower case, with each run of other characters replaced by `-`. An id that was valid before is still its own file name, so no existing file or release hash changes. `check` refuses two ids that would share a file name.
+
+### Fixed
+
+- The tests that pin a 0.2.0 block's hash and cover empty and filled `fields:` are now actually in `tests/test_knowledge_blocks.py`. #144 described them, but they never landed. The behaviour they check was already right.
+
 ## 0.2.1 (2026-12-11)
 
 ### Added
