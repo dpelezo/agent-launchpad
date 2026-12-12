@@ -47,6 +47,7 @@ agent-launchpad is an eval-first agent starter. Its promise is **confidence you 
 - Every claim you publish (a pull request body, an issue comment, a README line, an article) comes from the output that shows it: test counts from the test run, scores from the result files, never from memory or from what you meant to do. A cause is stated only when a run shows the mechanism; otherwise say what you observed alongside it.
 - Check a number before it's posted: measure it a second way, or have a fresh reviewer read it against its source. When a published number or claim turns out wrong, correct it where it was published (a comment on the same pull request or issue) and say what was wrong.
 - A release is tested on the user's path: projects created with the previous PyPI version, updated with the new build, pass lint, types and tests (`CHANGELOG.md`'s Updating section says how).
+- Every pull request also gets an independent review: Qodo reviews every repository of this owner. An agent doesn't grade its own work, so read the reviewer's findings and fix or answer each one before calling the pull request ready.
 - Summarise what changed, what you verified, and what you did not verify.
 
 ## Project facts

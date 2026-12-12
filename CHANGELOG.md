@@ -8,7 +8,8 @@
   - cut each branch from the current main;
   - check `git status --short` against the files you meant to change before every commit;
   - write a paid run's pass condition down before the run, and record a miss as a miss;
-  - take every published claim from the output that shows it, and correct mistakes where they were published.
+  - take every published claim from the output that shows it, and correct mistakes where they were published;
+  - have every pull request reviewed by something other than the agent that wrote it, such as [Qodo](https://docs.qodo.ai/open-source-program), free for public open-source repositories on GitHub. The README suggests it too.
 
 ## 0.2.6 (2026-12-11)
 
