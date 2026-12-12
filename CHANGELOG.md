@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- **Writing `must_not` texts** (#150): `evals/DRAFTING.md` and the scorer's docstring say that a `must_not` text is a substring check that also matches inside a denial, so it should name the wrong claim as a reply would state it, while a bare word stays right for things that must not be shared at all. Found in collector-rights, where "too late to dispute" failed the correct "it is not too late to dispute". The scorer doesn't change.
+
 ## 0.2.4 (2026-12-11)
 
 ### Added
