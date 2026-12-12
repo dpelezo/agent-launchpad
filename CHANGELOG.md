@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Security
+
+- **orjson is replaced by meteorjson** (#150). On 2026-12-10, Trail of Bits and OpenAI disclosed unpatched vulnerabilities in orjson, including code execution when serializing untrusted data. No fixed orjson release exists, and every version from 3.10.6 is affected. Generated projects (`postgres` recipe and others) had orjson 3.13.0 through three packages. They now use versions that depend on meteorjson instead, Trail of Bits' fork, which keeps orjson's API and is security-maintained until May 31, 2027:
+  - `langgraph-checkpoint-postgres` 3.2.1 → 3.3.0. The cap below 3.3 is lifted; the range is now `>=3.3.0,<4`.
+  - `langgraph-sdk` 0.4.14 → 0.4.17.
+  - `langsmith` 0.16.3 → 0.16.12.
+
+  orjson is no longer in the lock. **Projects generated earlier keep orjson until they update and run `uv lock`.**
+
 ### Documentation
 
 - **Writing `must_not` texts** (#150): `evals/DRAFTING.md` and the scorer's docstring say that a `must_not` text is a substring check that also matches inside a denial, so it should name the wrong claim as a reply would state it, while a bare word stays right for things that must not be shared at all. Found in collector-rights, where "too late to dispute" failed the correct "it is not too late to dispute". The scorer doesn't change.
