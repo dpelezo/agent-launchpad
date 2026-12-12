@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-12-11)
 
 ### Changed
 
@@ -9,6 +9,15 @@
 ### Fixed
 
 - The tests that pin a 0.2.0 block's hash and cover empty and filled `fields:` are now actually in `tests/test_knowledge_blocks.py`. #144 described them, but they never landed. The behaviour they check was already right.
+
+### Updating
+
+```bash
+uvx agent-launchpad@0.2.2 update --check   # what changes, nothing written
+uvx agent-launchpad@0.2.2 update
+```
+
+Only projects with the `knowledge` recipe change: `knowledge/blocks.py` and its tests. Existing ids, file names and release hashes stay the same.
 
 ## 0.2.1 (2026-12-11)
 
