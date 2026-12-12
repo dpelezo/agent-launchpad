@@ -270,3 +270,10 @@ def test_the_agent_never_imports_the_knowledge_factory() -> None:
                 names = [node.module]
             offenders += [f"{path.name}: {n}" for n in names if n.split(".")[0] == "knowledge"]
     assert offenders == []
+
+
+def test_errors_name_the_server_without_its_userinfo_or_query() -> None:
+    source = McpSource("https://user:fake-secret@kfaas.example.com:8443/mcp?key=fake-key")
+    where = source._where()  # pyright: ignore[reportPrivateUsage]
+    assert where == "https://kfaas.example.com:8443/mcp"
+    assert McpSource(object())._where() == "(in process)"  # pyright: ignore[reportPrivateUsage]
