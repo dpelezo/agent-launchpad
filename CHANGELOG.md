@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.2.5 (2026-12-11)
+## 0.2.6 (2026-12-11)
+
+### Changed
+
+- **Development status is now Beta** (`Development Status :: 4 - Beta`). The block format and the generated layout haven't changed since 0.2.2. Since then, 0.2.3 to 0.2.6 added features, fixes and a security update, each update path tested from the previous PyPI release. It's still before 1.0, so a recipe's file format can still change, and the changelog will say so.
+
+### Documentation
+
+- The README (also the PyPI description) gives collector-rights' before/after over all nine runs, with 95% intervals: reviewed release 161/333 (48.3%) against raw sources 113/333 (33.9%), per case 12 better and 6 worse. It names collector-rights as the reference build (#159).
 
 ### Fixed
 
@@ -13,6 +21,13 @@
   - a missing or wrong token is refused;
   - a down server is a clear error;
   - a release changed on the way fails its hash.
+
+### Updating
+
+```bash
+uvx agent-launchpad@0.2.6 update --check   # what changes, nothing written
+uvx agent-launchpad@0.2.6 update
+```
 
 ## 0.2.5 (2026-12-11)
 
