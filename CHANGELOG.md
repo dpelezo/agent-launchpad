@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- The README (also the PyPI description) covers the `knowledge` recipe and its before/after gate. Its status line no longer names a version, so it can't go stale again: 0.2.0 to 0.2.2 shipped still saying "early (0.1.x)".
+
 ## 0.2.2 (2026-12-11)
 
 ### Changed

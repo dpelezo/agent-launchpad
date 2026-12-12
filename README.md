@@ -6,7 +6,7 @@
 
 One command gives you a working agent, a demo chat page, an eval set with held-out cases, CI, a daily spending cap and a deploy guide. For each decision your agent makes (which model, which router, which guard), it gives you a researched shortlist and a way to compare them on your own cases, so you choose from your own numbers.
 
-> **Status:** early (0.1.x). The [example agent](https://github.com/dpelezo/agent-launchpad/tree/main/example) is what `create --all` generates, and it's [live](https://agent-launchpad-production.up.railway.app/) with Postgres, a daily dollar cap, a rate limit and an approval gate. What's next is in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
+> **Status:** before 1.0, so a recipe's file format can still change. Every release's update path is tested from the previous release on PyPI, and the [changelog](https://github.com/dpelezo/agent-launchpad/blob/main/CHANGELOG.md) says what changes. The [example agent](https://github.com/dpelezo/agent-launchpad/tree/main/example) is what `create --all` generates, and it's [live](https://agent-launchpad-production.up.railway.app/) with Postgres, a daily dollar cap, a rate limit and an approval gate. What's next is in the [milestones](https://github.com/dpelezo/agent-launchpad/milestones).
 
 ## Get started
 
@@ -66,10 +66,23 @@ Every run, with its interval and every movement explained, is in [the results lo
 ## What it does
 
 - **Start from the eval:** example cases split into tuning and held-out sets, a scorer, and a log of every run.
+- **Give your agent reviewed knowledge:** the `knowledge` recipe turns your docs into facts that quote their source, reviewed as pull requests and released with a hash. The agent searches only the current release, and a before/after gate tells you whether the review paid off on your own cases (see below).
 - **Protect your demo:** a daily dollar cap, a rate limit per visitor, and human approval before risky actions.
 - **Keep cost down:** recorded replies, so tests and re-scoring cost nothing. Prompt and embedding caches are planned (#6).
 - **Deploy on free tiers,** with the traps we already hit written down.
 - **Set the rules for coding agents:** AGENTS.md and skills, so Claude Code, pi and others follow the same discipline.
+
+## Reviewed knowledge
+
+`agent-launchpad add knowledge` adds a pipeline your agent reads from, built once, by hand:
+
+1. **Sources**, locked by a hash of their text, so every fact is checked against what it was taken from.
+2. **Extraction**, one model call per topic and passage. Code keeps a fact only when every quote it gives is really in the source.
+3. **Resolve**, with no model: duplicates merged, near duplicates linked, and sources that disagree on a number listed for you.
+4. **Review as pull requests:** approve, reword or drop each fact. Merging appends a release, with a hash of every approved fact.
+5. **The agent** loads the current release, refuses one that doesn't match its hash, and searches it with a read-only tool. It can cite a fact only after the search returned it. The release can also come from an MCP server.
+
+Then the **before/after gate** answers the only question that matters: does it help? The same agent answers the same cases twice, once searching your raw docs and once the reviewed release. You get both scores with 95% intervals, and every case that changed. The method comes from [collector-rights](https://github.com/dpelezo/collector-rights), where the reviewed release answered 20 of 37 cases against 12 from the raw sources (p = 0.021). Over six runs it was 111 of 222 case-runs against 75, with most of the gain on cases tuned in view; held-out cases moved less. See the [recipe's guide](https://github.com/dpelezo/agent-launchpad/blob/main/example/knowledge/README.md) and [ADR 0009](https://github.com/dpelezo/agent-launchpad/blob/main/docs/adr/0009-open-core-line.md).
 
 ## What it won't do
 
