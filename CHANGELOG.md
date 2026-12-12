@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- **A knowledge `Fact` carries its sources** (#142): each block's source references, in order, as `Fact.sources`, so your agent can point a reader at where a fact comes from. The format and hashes don't change.
+- **The knowledge gate takes your own raw arm** (#142): `--raw module:function` or the `KNOWLEDGE_GATE_RAW` repository variable names a function returning the raw arm's source. It's for a project that already cuts its sources its own way, so the raw arm reads what its earlier runs read. Without it, the raw arm is chunks of the locked sources, as before.
+
 ### Documentation
 
 - The README (also the PyPI description) covers the `knowledge` recipe and its before/after gate. Its status line no longer names a version, so it can't go stale again: 0.2.0 to 0.2.2 shipped still saying "early (0.1.x)".
