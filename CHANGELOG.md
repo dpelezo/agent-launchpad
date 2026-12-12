@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- **AGENTS.md in generated projects** gains four working rules learned while building collector-rights:
+  - cut each branch from the current main;
+  - check `git status --short` against the files you meant to change before every commit;
+  - write a paid run's pass condition down before the run, and record a miss as a miss;
+  - take every published claim from the output that shows it, and correct mistakes where they were published.
+
 ## 0.2.6 (2026-12-11)
 
 ### Changed
