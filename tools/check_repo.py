@@ -9,7 +9,11 @@ Standard library only. Run from the repository root:
    newest released version is the one in `pyproject.toml` (an `## Unreleased` section may
    sit above it). A duplicate heading once shipped because a branch was cut from a
    release branch instead of main.
-2. **Eval ground truth changes alone** (AGENTS.md, "Keep the eval honest"). A change to the
+2. **Unreleased changes are written down.** Once `v<version>` is tagged, a later change to
+   anything that ships (the package, the template, the example, the README that is the PyPI
+   page) needs an `## Unreleased` section at the top, so the next release's notes aren't
+   rebuilt from memory. Before the tag exists (a release merged, not yet tagged), it's skipped.
+3. **Eval ground truth changes alone** (AGENTS.md, "Keep the eval honest"). A change to the
    example's eval cases, judge labels, store data or scorer may not share a branch with a
    change to the agent's code: the eval is the fixed target and the code is what moves.
 """
@@ -33,6 +37,7 @@ GROUND_TRUTH = (
     "example/data/store.json",
 )
 AGENT_CODE = ("example/app/*",)
+SHIPPED = ("src/*", "template/*", "example/*", "README.md", "pyproject.toml")
 
 _HEADING = re.compile(r"^## (\d+)\.(\d+)\.(\d+)\b", re.M)
 
@@ -48,6 +53,43 @@ def changelog_problems(text: str, version: str) -> list[str]:
     if names and names[0] != version:
         problems.append(f"the newest heading is {names[0]} but pyproject.toml says {version}")
     return problems
+
+
+def unreleased_problems(text: str, shipped_since_tag: list[str] | None) -> list[str]:
+    """Shipped files changed since the release tag, with no `## Unreleased` section.
+
+    `shipped_since_tag` is None when the tag for this version doesn't exist yet.
+    """
+    if not shipped_since_tag:
+        return []
+    first = next((line for line in text.splitlines() if line.startswith("## ")), "")
+    if first.strip().lower() == "## unreleased":
+        return []
+    return [
+        "files that ship changed since the last release, but CHANGELOG.md has no "
+        f"`## Unreleased` section at the top: {', '.join(sorted(shipped_since_tag))}"
+    ]
+
+
+def shipped_since(tag: str) -> list[str] | None:
+    """Shipped files changed since `tag`, or None when the tag doesn't exist here."""
+    known = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if known.returncode != 0:
+        return None
+    out = subprocess.run(
+        ["git", "diff", "--name-only", f"{tag}..HEAD"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return [p for p in out.splitlines() if p and matches(p, SHIPPED)]
 
 
 def matches(path: str, patterns: tuple[str, ...]) -> bool:
@@ -83,7 +125,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     version = str(project["version"])
-    problems = changelog_problems((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), version)
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    problems = changelog_problems(changelog, version)
+    problems += unreleased_problems(changelog, shipped_since(f"v{version}"))
     if args.base:
         problems += scope_problems(changed_files(args.base))
     for problem in problems:

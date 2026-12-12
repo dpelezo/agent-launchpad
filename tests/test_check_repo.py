@@ -37,6 +37,30 @@ class Changelog(unittest.TestCase):
         self.assertEqual(check_repo.main([]), 0)
 
 
+class Unreleased(unittest.TestCase):
+    def test_shipped_changes_need_an_unreleased_section(self) -> None:
+        problems = check_repo.unreleased_problems("## 0.2.6 (x)\n", ["README.md"])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("README.md", problems[0])
+
+    def test_an_unreleased_section_satisfies_it(self) -> None:
+        text = "# Changelog\n\n## Unreleased\n\n## 0.2.6 (x)\n"
+        self.assertEqual(check_repo.unreleased_problems(text, ["example/AGENTS.md"]), [])
+
+    def test_nothing_shipped_or_no_tag_yet_is_fine(self) -> None:
+        self.assertEqual(check_repo.unreleased_problems("## 0.2.6 (x)\n", []), [])
+        self.assertEqual(check_repo.unreleased_problems("## 0.2.6 (x)\n", None), [])
+
+    def test_only_shipped_paths_count(self) -> None:
+        self.assertTrue(check_repo.matches("src/agent_launchpad/cli.py", check_repo.SHIPPED))
+        self.assertTrue(check_repo.matches("README.md", check_repo.SHIPPED))
+        self.assertFalse(check_repo.matches("tools/check_repo.py", check_repo.SHIPPED))
+        self.assertFalse(check_repo.matches("docs/adapting.md", check_repo.SHIPPED))
+
+    def test_a_missing_tag_reads_as_none(self) -> None:
+        self.assertIsNone(check_repo.shipped_since("v0.0.0-no-such-tag"))
+
+
 class Scope(unittest.TestCase):
     def test_ground_truth_with_agent_code_is_refused(self) -> None:
         problems = check_repo.scope_problems(
