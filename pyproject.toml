@@ -1,6 +1,6 @@
 [project]
 name = "agent-launchpad"
-version = "0.2.4"
+version = "0.2.5"
 description = "An eval-first agent starter: generate a tested agent project with the recipes you choose."
 readme = "README.md"
 license = "MIT"
