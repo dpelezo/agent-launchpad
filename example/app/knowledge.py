@@ -30,7 +30,8 @@ from collections.abc import Iterable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, cast
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -146,8 +147,14 @@ class McpSource:
     async def load(self) -> Release | None:
         from mcp import Client  # noqa: PLC0415 - only a deployment that sets the URL needs it
 
-        async with Client(self._target()) as client:
-            result = await client.read_resource(RELEASE_URI)
+        try:
+            async with Client(self._target()) as client:
+                result = await client.read_resource(RELEASE_URI)
+        except Exception as error:  # noqa: BLE001 - any transport or protocol failure
+            raise ReleaseError(
+                f"knowledge server {self._where()}: couldn't read the release "
+                f"({_innermost(error)}); check KNOWLEDGE_MCP_URL and KNOWLEDGE_MCP_TOKEN"
+            ) from None
         texts = [str(getattr(c, "text", "")) for c in result.contents]
         payload: dict[str, Any] = json.loads("".join(texts))
         rows: list[dict[str, Any]] = list(payload.get("blocks") or [])
@@ -155,10 +162,30 @@ class McpSource:
             return None
         return checked(str(payload["id"]), str(payload.get("hash", "")), rows)
 
+    def _where(self) -> str:
+        """The server as it's safe to show: scheme, host and path, never userinfo or query."""
+        if not isinstance(self.server, str):
+            return "(in process)"
+        parts = urlsplit(self.server)
+        port = f":{parts.port}" if parts.port else ""
+        return f"{parts.scheme}://{parts.hostname or ''}{port}{parts.path}"
+
     def _target(self) -> Any:
         if not (self.token and isinstance(self.server, str)):
             return self.server
         return _with_token(self.server, self.token)
+
+
+def _innermost(error: BaseException) -> str:
+    """The first real error inside the client's nested exception groups, without the token."""
+    inner: BaseException = error
+    while True:
+        found: object = getattr(inner, "exceptions", None)
+        if not (isinstance(found, tuple) and found):
+            break
+        inner = cast("BaseException", found[0])
+    name: str = type(inner).__name__
+    return f"{name}: {inner!s}"[:200]
 
 
 def _with_token(url: str, token: str) -> AbstractAsyncContextManager[Any]:

@@ -14,4 +14,5 @@ files = [
     "tests/test_knowledge_blocks.py",
     "tests/test_knowledge_factory.py",
     "tests/test_knowledge_gate.py",
+    "tests/test_knowledge_http.py",
 ]

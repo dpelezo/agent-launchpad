@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A knowledge server that refuses or can't be reached is a clear error** (#150). `McpSource` used to surface a refused token or a down server as nested exception groups around `MCPError: Server returned an error response`. It now raises `ReleaseError`, naming the server (scheme, host and path only, never userinfo or a query) and the settings to check (`KNOWLEDGE_MCP_URL`, `KNOWLEDGE_MCP_TOKEN`), and the token never appears in it.
+
+### Tests
+
+- **The knowledge recipe loads a release over real MCP HTTP with a bearer token** (`tests/test_knowledge_http.py`, integration). A real MCP server runs on localhost over streamable HTTP, behind a bearer check. The tests check that:
+  - the release it serves equals the one on disk (id, hash, facts), also through `KNOWLEDGE_MCP_URL` and `KNOWLEDGE_MCP_TOKEN`;
+  - a missing or wrong token is refused;
+  - a down server is a clear error;
+  - a release changed on the way fails its hash.
+
 ## 0.2.5 (2026-12-11)
 
 ### Security
