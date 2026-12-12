@@ -1,11 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.2.4 (2026-12-11)
 
 ### Added
 
-- **The knowledge gate records which hosts answered each arm** (#150): each arm's results gain `hosts` (calls per host) and `cost_usd`, counted for that arm alone, from what the endpoint reports (OpenRouter does). No extra calls or cost. A project's own `--evaluate` gets them too, unless it sets them itself.
-- **`evals.compare` warns when two runs were answered by different hosts**, since a host change alone can move a score, and points to `LLM_EXTRA_BODY` for pinning one. Pinning stays your choice. Files without `hosts` compare as before.
+- **The knowledge gate records which hosts answered each arm** (#153): each arm's results gain `hosts` (calls per host) and `cost_usd`, counted for that arm alone, from what the endpoint reports (OpenRouter does). No extra calls or cost. A project's own `--evaluate` gets them too, unless it sets them itself.
+- **`evals.compare` warns when two runs were answered by different hosts** (#153), since a host change alone can move a score, and points to `LLM_EXTRA_BODY` for pinning one. Pinning stays your choice. Files without `hosts` compare as before.
+
+### Updating
+
+```bash
+uvx agent-launchpad@0.2.4 update --check   # what changes, nothing written
+uvx agent-launchpad@0.2.4 update
+```
 
 ## 0.2.3 (2026-12-11)
 
